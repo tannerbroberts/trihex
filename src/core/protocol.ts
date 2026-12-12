@@ -12,6 +12,8 @@ export interface RoomView {
   round: number; players: PlayerView[];
   roundStartedAt: number | null; cutoffAt: number | null; nextAt: number | null;
   holes: number;
+  /** server clock when sent, for client clock-offset */
+  now: number;
 }
 export interface PuzzleView { n: number; fixed: number[]; tray: Piece[]; moves: MoveOpts; round: number }
 

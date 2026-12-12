@@ -1,4 +1,4 @@
-import { type Board, type Cell, SYMS, cellKey, symPerms } from './geometry.ts';
+import { type Board, type Cell, SYMS, cellKey, isUp, symPerms } from './geometry.ts';
 
 export interface Piece { id: number; cells: Cell[]; color?: string }
 export interface MoveOpts { rotate: boolean; flip: boolean }
@@ -90,4 +90,18 @@ export function matchingSym(board: Board, a: ArrayLike<number>, b: ArrayLike<num
     if (canon(img) === target) return k;
   }
   return -1;
+}
+
+/** Translate a shape so its first cell lands on board cell `anchor`. Returns board indices, or null if off-board / wrong parity. */
+export function translateTo(board: Board, cells: Cell[], anchor: number): number[] | null {
+  const a = board.cells[anchor];
+  if (!a || cells.length === 0 || isUp(a) !== isUp(cells[0])) return null;
+  const dx = a.x - cells[0].x, dy = a.y - cells[0].y;
+  const out: number[] = [];
+  for (const c of cells) {
+    const i = board.index.get(cellKey({ x: c.x + dx, y: c.y + dy }));
+    if (i === undefined) return null;
+    out.push(i);
+  }
+  return out;
 }

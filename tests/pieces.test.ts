@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { makeBoard, symPerms, type Cell } from '../src/core/geometry.ts';
-import { orientations, placements, shapeKey, solutionKey, normalize } from '../src/core/pieces.ts';
+import { makeBoard, symPerms, isUp, type Cell } from '../src/core/geometry.ts';
+import { orientations, placements, shapeKey, solutionKey, normalize, translateTo } from '../src/core/pieces.ts';
 
 const ALL = { rotate: true, flip: true };
 const one: Cell[] = [{ x: 1, y: 1 }];
@@ -71,5 +71,24 @@ describe('matchingSym', () => {
     expect(matchingSym(b, a, img)).toBeGreaterThanOrEqual(0);
     const other = Int16Array.from(b.cells.map((_, i) => (i < 6 ? 0 : 1)));
     expect(matchingSym(b, a, other)).toBe(-1);
+  });
+});
+
+describe('translateTo', () => {
+  const board = makeBoard(2);
+  const domino = normalize([{ x: 1, y: 1 }, { x: 2, y: 2 }]); // up + down sharing an edge
+  it('places the first cell on the anchor and returns board indices', () => {
+    const up = board.cells.findIndex((c, i) => isUp(c) && translateTo(board, domino, i) !== null);
+    const r = translateTo(board, domino, up)!;
+    expect(r).toHaveLength(2);
+    expect(r).toContain(up);
+  });
+  it('rejects an anchor of the wrong parity', () => {
+    const down = board.cells.findIndex((c) => !isUp(c));
+    expect(translateTo(board, domino, down)).toBeNull();
+  });
+  it('rejects placements hanging off the board', () => {
+    const offs = board.cells.map((c, i) => (isUp(c) ? translateTo(board, domino, i) : 'skip')).filter((r) => r === null);
+    expect(offs.length).toBeGreaterThan(0);
   });
 });

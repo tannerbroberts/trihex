@@ -27,7 +27,7 @@ class Room {
   view(): RoomView {
     return {
       code: this.code, seats: this.seats, settings: this.settings, phase: this.phase, round: this.round,
-      roundStartedAt: this.roundStartedAt, cutoffAt: this.cutoffAt, nextAt: this.nextAt,
+      now: Date.now(), roundStartedAt: this.roundStartedAt, cutoffAt: this.cutoffAt, nextAt: this.nextAt,
       holes: this.current ? this.current.fixed.filter((v) => v < 0).length : 0,
       players: this.players.map((p) => ({
         id: p.id, name: p.name, ready: p.ready, score: p.score, connected: !!p.sock, filled: p.filled,
