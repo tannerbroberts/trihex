@@ -1,0 +1,87 @@
+# Trihex
+
+A hexagon puzzle tiled with triangle pieces, plus a visual solver. You host it on your own computer and play it from any device on your local network.
+
+- **Creative mode (desktop):** draw or randomly carve a set of pieces, then watch an exhaustive solver search for every way to tile the hexagon, one step at a time.
+- **Competitive mode (phones):** open a room, share it by QR code, and race your friends to fill the gaps in the board.
+
+![Creative mode, solver mid-search](docs/screenshots/creative-solving.png)
+
+## Creative mode
+
+The board is a hexagon with 1–4 triangles per edge, which is 6N² triangles. You can build a piece set two ways:
+
+- **Draw:** click and drag to paint each piece.
+- **Random carve:** pick a minimum and maximum piece size. The carver random-walks a piece of that size, cuts it out, and repeats until the board is used up.
+
+The solver orders the pieces from largest to smallest and tries every placement, including rotations and flips (up to 12 orientations). A branch stops as soon as the board can no longer be filled. That happens when a walled-off pocket is:
+
+- smaller than the smallest remaining piece;
+- a size no combination of remaining pieces adds up to;
+- exactly one piece in size, but no remaining piece has that shape.
+
+You can step through the search one placement at a time, play it at an adjustable speed, or run it at full speed.
+
+Found patterns are deduplicated across the board's 12 symmetries. A rotated or mirrored copy of a known solution counts as the same pattern, and its tag shows how many copies were found (×N). Piece sets and their solutions are saved to `data/sets.json`, so they are still there after a restart.
+
+![Creative mode, search complete with the pattern gallery](docs/screenshots/creative-solutions.png)
+
+## Competitive mode
+
+<p>
+  <img src="docs/screenshots/phone-lobby.png" width="260" alt="Lobby with QR code, seats and settings">
+  <img src="docs/screenshots/phone-game.png" width="260" alt="A round in progress: board, opponents' progress and the piece tray">
+  <img src="docs/screenshots/phone-results.png" width="260" alt="Round results and scores">
+</p>
+
+1. Someone creates a room. Everyone else joins by scanning the QR code or opening the link.
+2. The host chooses:
+   - hexagon size and smallest/largest piece size;
+   - how many pieces are missing;
+   - whether the gap must be one connected region;
+   - whether pieces may rotate or flip;
+   - the number of rounds.
+3. A round starts when every player taps **I'm ready**. Each player gets the same board, already filled except for the missing pieces, and the missing pieces go into their tray.
+4. Drag pieces onto the board, using **Rotate** and **Flip** as needed. Tap a placed piece to put it back in the tray. Any arrangement that fills the board counts, not only the original one.
+5. When the first player finishes, everyone else has 60 seconds left. A round scores `players − rank + 1`, and anyone who doesn't finish scores 0.
+
+If a phone reloads or loses its connection, it gets its seat and its placed pieces back. If the host is offline for 20 seconds, another connected player becomes host.
+
+## Running it
+
+Requires Node 24+.
+
+```bash
+npm install
+npm run dev        # dev server with hot reload
+```
+
+The server listens on `0.0.0.0:5173` and prints its addresses on the network. Open `http://<your-LAN-IP>:5173` on any device on the same network. Use `PORT=8080 npm run dev` to pick a different port.
+
+For a production build:
+
+```bash
+npm run build
+npm start          # serves dist/ from the same port
+```
+
+If phones can't connect, check that your firewall allows incoming connections to Node.
+
+## Development
+
+```bash
+npm test               # vitest: geometry, pieces, carver, solver, game rules, rooms, websocket
+npx tsc --noEmit -p .  # type-check
+```
+
+| Path | What it holds |
+|---|---|
+| `src/core/` | Pure logic with no dependencies, shared by client and server: triangle-lattice geometry, piece orientations, the carver, the solver, round/fill/score rules, and the wire protocol |
+| `server/` | Express + `ws` in a single Node process. It handles rooms and rounds, stores piece sets in a JSON file, and runs Vite in middleware mode during development |
+| `src/client/` | Vanilla TypeScript UI: home page, creative studio, phone play screens |
+| `tests/` | Vitest suites |
+| `docs/superpowers/` | The original design spec and implementation plan |
+
+### Geometry
+
+Each triangle is stored as three times its centroid, in a 60° lattice basis. Up-pointing triangles have coordinates x ≡ y ≡ 1 (mod 3), and down-pointing ones x ≡ y ≡ 2 (mod 3). Rotation is `(x, y) → (−y, x + y)` and reflection is `(x, y) → (y, x)`, so all 12 board symmetries are exact integer maps.
