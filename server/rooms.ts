@@ -1,4 +1,5 @@
 import type { WebSocket } from 'ws';
+import { randomUUID } from 'node:crypto';
 import { makeBoard } from '../src/core/geometry.ts';
 import { type Round, type RoomSettings, type FillPlacement, makeRound, sanitizeSettings, scoreRound, validFill, DEFAULT_SETTINGS } from '../src/core/game.ts';
 import type { ClientMsg, Phase, RoomView, ServerMsg } from '../src/core/protocol.ts';
@@ -6,9 +7,16 @@ import { mulberry32 } from '../src/core/rng.ts';
 
 const CUTOFF_MS = 60_000;
 const RESULTS_MS = 9_000;
+/** how long an offline host keeps the crown before it passes to a connected player */
+export const HOST_GRACE_MS = 20_000;
+/** how long a room with every player offline survives */
+export const ROOM_TTL_MS = 10 * 60_000;
 
 interface Player {
-  id: string; name: string; ready: boolean; score: number; lastPoints: number;
+  /** secret reconnect token — never sent to other players */
+  id: string;
+  /** public id shown to everyone */
+  pid: string; name: string; ready: boolean; score: number; lastPoints: number;
   fill: FillPlacement[]; filled: number; finishedMs: number | null;
   sock: WebSocket | null;
 }
@@ -22,6 +30,8 @@ class Room {
   cutoffAt: number | null = null;
   nextAt: number | null = null;
   timer: NodeJS.Timeout | null = null;
+  hostTimer: NodeJS.Timeout | null = null;
+  gcTimer: NodeJS.Timeout | null = null;
   constructor(public code: string, public hostId: string, public settings: RoomSettings, public seats: number) {}
 
   view(): RoomView {
@@ -30,7 +40,7 @@ class Room {
       now: Date.now(), roundStartedAt: this.roundStartedAt, cutoffAt: this.cutoffAt, nextAt: this.nextAt,
       holes: this.current ? this.current.fixed.filter((v) => v < 0).length : 0,
       players: this.players.map((p) => ({
-        id: p.id, name: p.name, ready: p.ready, score: p.score, connected: !!p.sock, filled: p.filled,
+        id: p.pid, name: p.name, ready: p.ready, score: p.score, connected: !!p.sock, filled: p.filled,
         finishedMs: p.finishedMs, lastPoints: p.lastPoints, isHost: p.id === this.hostId,
       })),
     };
@@ -48,7 +58,7 @@ export class Rooms {
 
   private broadcast(room: Room) {
     const view = room.view();
-    for (const p of room.players) this.send(p.sock, { t: 'room', room: view, you: p.id });
+    for (const p of room.players) this.send(p.sock, { t: 'room', room: view, you: p.pid });
   }
 
   private puzzleFor(room: Room, p: Player) {
@@ -70,9 +80,11 @@ export class Rooms {
     const p = room?.players.find((x) => x.id === token);
     if (room && p) {
       p.sock = ws;
+      if (room.gcTimer) { clearTimeout(room.gcTimer); room.gcTimer = null; }
+      if (room.hostId === token && room.hostTimer) { clearTimeout(room.hostTimer); room.hostTimer = null; }
       this.broadcast(room);
       if (room.phase === 'playing') this.puzzleFor(room, p);
-    } else this.send(ws, { t: 'room', room: null, you: token });
+    } else this.send(ws, { t: 'room', room: null, you: '' });
   }
 
   disconnect(token: string, ws: WebSocket) {
@@ -80,7 +92,35 @@ export class Rooms {
     this.socks.delete(token);
     const room = this.rooms.get(this.where.get(token) ?? '');
     const p = room?.players.find((x) => x.id === token);
-    if (room && p) { p.sock = null; this.broadcast(room); }
+    if (!room || !p) return;
+    p.sock = null;
+    if (room.players.every((x) => !x.sock)) {
+      if (room.gcTimer) clearTimeout(room.gcTimer);
+      room.gcTimer = setTimeout(() => this.destroy(room), ROOM_TTL_MS);
+    }
+    if (room.hostId === token) {
+      if (room.hostTimer) clearTimeout(room.hostTimer);
+      room.hostTimer = setTimeout(() => this.passHost(room), HOST_GRACE_MS);
+    }
+    this.broadcast(room);
+  }
+
+  /** Give the crown to the first connected player if the host is still offline. */
+  private passHost(r: Room) {
+    r.hostTimer = null;
+    if (this.rooms.get(r.code) !== r) return;
+    const host = r.players.find((x) => x.id === r.hostId);
+    if (host?.sock) return;
+    const next = r.players.find((x) => x.sock);
+    if (!next) return;
+    r.hostId = next.id;
+    this.broadcast(r);
+  }
+
+  private destroy(r: Room) {
+    for (const t of [r.timer, r.hostTimer, r.gcTimer]) if (t) clearTimeout(t);
+    for (const p of r.players) if (this.where.get(p.id) === r.code) this.where.delete(p.id);
+    this.rooms.delete(r.code);
   }
 
   handle(token: string, m: ClientMsg) {
@@ -116,8 +156,11 @@ export class Rooms {
       }
       case 'leave': return this.leave(token);
       case 'kick': {
-        if (!room || !isHost || m.id === token) return;
-        this.leave(m.id);
+        // host kicks anyone in their room; anyone may remove an offline player
+        const target = room?.players.find((p) => p.pid === m.id);
+        if (!room || !target || target.id === token) return;
+        if (!isHost && target.sock) return;
+        this.leave(target.id);
         return;
       }
     }
@@ -148,7 +191,7 @@ export class Rooms {
   }
 
   private join(r: Room, token: string) {
-    r.players.push({ id: token, name: this.names.get(token) ?? 'Player', ready: false, score: 0, lastPoints: 0, fill: [], filled: 0, finishedMs: null, sock: this.socks.get(token) ?? null });
+    r.players.push({ id: token, pid: randomUUID().slice(0, 8), name: this.names.get(token) ?? 'Player', ready: false, score: 0, lastPoints: 0, fill: [], filled: 0, finishedMs: null, sock: this.socks.get(token) ?? null });
     this.where.set(token, r.code);
     this.broadcast(r);
   }
@@ -159,8 +202,8 @@ export class Rooms {
     if (!r) return;
     const p = r.players.find((x) => x.id === token);
     r.players = r.players.filter((x) => x.id !== token);
-    if (p) this.send(p.sock, { t: 'room', room: null, you: token });
-    if (!r.players.length) { if (r.timer) clearTimeout(r.timer); this.rooms.delete(r.code); return; }
+    if (p) this.send(p.sock, { t: 'room', room: null, you: '' });
+    if (!r.players.length) return this.destroy(r);
     if (r.hostId === token) r.hostId = r.players[0].id;
     if (r.phase === 'playing') this.maybeEndRound(r);
     this.broadcast(r);

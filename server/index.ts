@@ -3,10 +3,9 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { WebSocketServer } from 'ws';
 import { Store } from './store.ts';
 import { Rooms } from './rooms.ts';
-import type { ClientMsg } from '../src/core/protocol.ts';
+import { attachWs } from './ws.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 5173);
@@ -32,19 +31,7 @@ app.post('/api/sets', (req, res) => {
 app.delete('/api/sets/:id', (req, res) => { store.remove(req.params.id); res.status(204).end(); });
 
 const server = http.createServer(app);
-const wss = new WebSocketServer({ noServer: true });
-server.on('upgrade', (req, sock, head) => {
-  if (req.url?.startsWith('/ws')) wss.handleUpgrade(req, sock, head, (ws) => wss.emit('connection', ws, req));
-});
-wss.on('connection', (ws, req) => {
-  const token = new URL(req.url!, 'http://x').searchParams.get('token') ?? '';
-  if (!/^[\w-]{8,64}$/.test(token)) return ws.close();
-  rooms.connect(token, ws);
-  ws.on('message', (data) => {
-    try { rooms.handle(token, JSON.parse(String(data)) as ClientMsg); } catch (e) { console.error(e); }
-  });
-  ws.on('close', () => rooms.disconnect(token, ws));
-});
+attachWs(server, rooms);
 
 if (prod) {
   app.use(express.static(path.join(root, 'dist')));

@@ -190,7 +190,7 @@ export function renderPlay(app: HTMLElement, code?: string) {
       host ? stepper(r.seats, Math.max(1, r.players.length), 12, (v) => net.send({ t: 'seats', seats: v })) : h('span'));
     const seats: Node[] = r.players.map((p) => h('div', { class: `seat taken${p.ready ? ' ready' : ''}${p.connected ? '' : ' off'}` },
       h('div', { class: 'nm' }, p.isHost ? '👑' : null, h('span', null, p.name + (p.id === you ? ' (you)' : '')),
-        host && p.id !== you ? h('button', { class: 'kick', 'aria-label': `remove ${p.name}`, onClick: () => net.send({ t: 'kick', id: p.id }) }, '×') : null),
+        (host || !p.connected) && p.id !== you ? h('button', { class: 'kick', 'aria-label': `remove ${p.name}`, onClick: () => net.send({ t: 'kick', id: p.id }) }, '×') : null),
       h('div', { class: 'st' }, !p.connected ? 'offline' : p.ready ? 'ready' : 'not ready')));
     for (let i = r.players.length; i < r.seats; i++) seats.push(h('div', { class: 'seat' }, h('div', { class: 'st' }, 'open seat')));
     slots.seats.replaceChildren(...seats);
