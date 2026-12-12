@@ -114,7 +114,7 @@ svg.board { width: 100%; height: 100%; display: block; touch-action: none; user-
 .namebar { display: flex; gap: 8px; align-items: center; justify-content: center; }
 
 /* ---------- creative (desktop) ---------- */
-.studio { display: grid; grid-template-columns: 290px 1fr 340px; grid-template-rows: auto 1fr; height: 100vh; gap: 14px; padding: 14px; }
+.studio { display: grid; grid-template-columns: clamp(230px, 20vw, 320px) minmax(0, 1fr) clamp(250px, 23vw, 380px); grid-template-rows: auto minmax(0, 1fr); height: 100vh; width: 100%; box-sizing: border-box; gap: 14px; padding: 14px; }
 .studio header { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
 .studio header h1 { font-size: 20px; }
 .studio header a { color: inherit; text-decoration: none; display: flex; align-items: center; gap: 10px; }
@@ -156,6 +156,10 @@ svg.board { width: 100%; height: 100%; display: block; touch-action: none; user-
 .kbd { font-family: ui-monospace, Menlo, monospace; font-size: 11px; padding: 1px 5px; border-radius: 5px; border: 1px solid var(--line); color: var(--muted); }
 .phone-note { display: none; }
 @media (max-width: 1100px) {
+  .studio { gap: 10px; padding: 10px; }
+}
+/* only genuinely phone-sized windows fall back to a stacked layout */
+@media (max-width: 760px) {
   .studio { display: block; height: auto; }
   .phone-note { display: block; margin: 20px; }
 }
@@ -237,3 +241,7 @@ svg.board { width: 100%; height: 100%; display: block; touch-action: none; user-
 .drag-ghost { width: auto; transition: opacity .1s; }
 .drag-ghost.snapped { opacity: .35; }
 .slot { cursor: grab; }
+/* narrow studio sidebars: let card rows wrap instead of clipping */
+.panel .row { flex-wrap: wrap; }
+.panel .row > .grow { min-width: 0; }
+.panel .row > .btn.grow { flex: 1 1 110px; }
