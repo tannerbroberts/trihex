@@ -14,11 +14,14 @@ The board is a hexagon with 1–4 triangles per edge, which is 6N² triangles. Y
 - **Draw:** click and drag to paint each piece.
 - **Random carve:** pick a minimum and maximum piece size. The carver random-walks a piece of that size, cuts it out, and repeats until the board is used up.
 
-The solver orders the pieces from largest to smallest and tries every placement, including rotations and flips (up to 12 orientations). A branch stops as soon as the board can no longer be filled. That happens when a walled-off pocket is:
+The solver searches for complete tilings, not every placement that happens to fit. Identical pieces count as one shape with a number of copies, so swapping them never counts as a new solution. At each step it fills the empty triangle with the fewest ways to be covered, trying every rotation and flip (up to 12 orientations) of the unused pieces that fit there. A branch stops as soon as the board can no longer be filled:
 
-- smaller than the smallest remaining piece;
-- a size no combination of remaining pieces adds up to;
-- exactly one piece in size, but no remaining piece has that shape.
+- some empty triangle can't be covered by any remaining piece;
+- a walled-off pocket is smaller than the smallest remaining piece;
+- the small pockets (each too small for two pieces) can't each get their own matching piece;
+- the remaining pockets, taken together, can't be filled exactly by the remaining piece sizes.
+
+`npx tsx scripts/bench-solver.ts` times it on a dozen random sets.
 
 You can step through the search one placement at a time, play it at an adjustable speed, or run it at full speed.
 

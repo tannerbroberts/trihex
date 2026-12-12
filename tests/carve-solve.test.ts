@@ -93,4 +93,48 @@ describe('solve', () => {
     for (const e of solve(b, pieces, { moves: ALL })) if (e.t === 'dead') reasons.add(e.reason);
     expect(reasons.size).toBeGreaterThan(0);
   });
+  const bench = () => [1, 2, 3, 4, 5, 6].map((seed) => {
+    const b = makeBoard(3);
+    const pieces = carve(b, { min: 4, max: 7 }, mulberry32(seed));
+    let raw = 0; let nodes = 0;
+    for (const e of solve(b, pieces, { moves: ALL })) { if (e.t === 'solution') raw++; if (e.t === 'done') nodes = e.stats.nodes; }
+    return { raw, nodes };
+  });
+  it('matches old solution counts and prunes far harder than piece-order search', () => {
+    const r = bench();
+    expect(r.map((x) => x.raw)).toEqual([872, 17, 2795, 738, 608, 1639]);
+    const old = [157826, 44384, 803899, 52904, 775588, 1148508];
+    const sum = (a: number[]) => a.reduce((t, v) => t + v, 0);
+    expect(sum(r.map((x) => x.nodes))).toBeLessThan(sum(old) / 5);
+  }, 60_000);
+  it('reports an uncoverable triangle', () => {
+    const reasons = new Set<string>();
+    for (let seed = 1; seed <= 6; seed++) {
+      const b = makeBoard(2);
+      for (const e of solve(b, carve(b, { min: 3, max: 6 }, mulberry32(seed)), { moves: ALL })) if (e.t === 'dead') reasons.add(e.reason);
+    }
+    expect(reasons.has("triangle can't be covered by any remaining piece")).toBe(true);
+  });
+  it('identical pieces are not permuted', () => {
+    const b = makeBoard(1);
+    const singles: Piece[] = b.cells.map((_, i) => ({ id: i, cells: [b.cells[0]] }));
+    expect(collect(solve(b, singles, { moves: ALL, symmetryBreak: false })).length).toBe(1);
+    const diamond = [b.cells[0], b.cells[b.neighbors[0][0]]];
+    const diamonds: Piece[] = [0, 1, 2].map((id) => ({ id, cells: diamond }));
+    const sols = collect(solve(b, diamonds, { moves: ALL, symmetryBreak: false }));
+    expect(sols.length).toBe(2);
+    expect([...new Set(sols.map((a) => solutionKey(b, a)))].sort()).toEqual([...bruteKeys(b, diamonds)].sort());
+  });
+  it('wrong total still reports coverage', () => {
+    const b = makeBoard(2);
+    const pieces: Piece[] = b.cells.slice(1).map((c, id) => ({ id, cells: [c] }));
+    const ev = [...solve(b, pieces, { moves: ALL })];
+    expect(ev[0]).toMatchObject({ t: 'dead', reason: 'pieces cover 23 of 24 triangles' });
+    expect(ev[ev.length - 1].t).toBe('done');
+  });
+  it('symmetryBreak:false matches the old count', () => {
+    const b = makeBoard(2);
+    const pieces = carve(b, { min: 3, max: 6 }, mulberry32(3));
+    expect(collect(solve(b, pieces, { moves: ALL, symmetryBreak: false })).length).toBe(192);
+  });
 });

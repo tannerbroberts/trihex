@@ -1,6 +1,7 @@
 import type { Board } from './geometry.ts';
 import { type MoveOpts, type Piece, type Placement, allowedSyms, placements, shapeKey } from './pieces.ts';
 import { symPerms } from './geometry.ts';
+import { type ClassLeft, checkPockets } from './pockets.ts';
 
 export type SolverEvent =
   | { t: 'place'; piece: number; cells: number[] }
@@ -13,10 +14,11 @@ export interface SolverStats { nodes: number; dead: number; solutions: number }
 export interface SolveOpts { moves: MoveOpts; symmetryBreak?: boolean }
 
 /**
- * Exhaustive search in a fixed piece order (largest first). After every placement the empty
- * board is split into regions; a region is a contradiction if its size can't be summed from the
- * remaining pieces, or if it must hold exactly one piece and matches no remaining shape.
- * `piece` in events is the index into `pieces`.
+ * Exhaustive exact-cover search. Pieces with the same shape form one class with a copy count, so
+ * identical pieces are never permuted. Each step branches on the empty triangle with the fewest
+ * live placements (a triangle with none is a dead end), and after every placement the empty
+ * pockets are checked jointly against the remaining pieces (see `checkPockets`).
+ * `piece` in events is the index into `pieces`; a class hands out its lowest unused index.
  */
 export function* solve(board: Board, pieces: Piece[], opts: SolveOpts): Generator<SolverEvent> {
   const N = board.cells.length;
@@ -27,88 +29,91 @@ export function* solve(board: Board, pieces: Piece[], opts: SolveOpts): Generato
     yield { t: 'done', stats };
     return;
   }
-  const keys = pieces.map((p) => shapeKey(p.cells, opts.moves));
-  const order = pieces.map((_, i) => i).sort((a, b) => pieces[b].cells.length - pieces[a].cells.length || keys[a].localeCompare(keys[b]) || a - b);
-  const classPl = new Map<string, Placement[]>();
-  const pl = order.map((i) => {
-    if (!classPl.has(keys[i])) classPl.set(keys[i], placements(board, pieces[i].cells, opts.moves));
-    return classPl.get(keys[i])!;
+  interface Cls { key: string; size: number; idx: number[]; used: number; pl: Placement[] }
+  const byKey = new Map<string, Cls>();
+  pieces.forEach((p, i) => {
+    const key = shapeKey(p.cells, opts.moves);
+    let c = byKey.get(key);
+    if (!c) byKey.set(key, (c = { key, size: p.cells.length, idx: [], used: 0, pl: placements(board, p.cells, opts.moves) }));
+    c.idx.push(i);
   });
-  // identical shapes: force increasing placement index (kills permutation duplicates)
-  const prevSame = order.map((pi, d) => (d > 0 && keys[order[d - 1]] === keys[pi] ? d - 1 : -1));
+  const classes = [...byKey.values()].sort((a, b) => b.size - a.size || a.key.localeCompare(b.key));
 
-  // symmetry breaking: a piece whose shape is unique only takes one placement per orbit
+  // symmetry breaking: the first class with a single copy only takes one placement per orbit, and
+  // is placed first so the cut applies at the root rather than after the rest of the board is built
+  let anchor: Cls | undefined;
   if (opts.symmetryBreak !== false) {
-    const counts = new Map<string, number>();
-    keys.forEach((k) => counts.set(k, (counts.get(k) ?? 0) + 1));
-    const d = order.findIndex((pi) => counts.get(keys[pi]) === 1);
-    if (d >= 0) {
+    const c = (anchor = classes.find((k) => k.idx.length === 1));
+    if (c) {
       const perms = allowedSyms(opts.moves).map((k) => symPerms(board)[k]);
       const sig = (cells: number[]) => [...cells].sort((a, b) => a - b).join(',');
-      pl[d] = pl[d].filter((p) => {
+      c.pl = c.pl.filter((p) => {
         const me = sig(p.cells);
-        return perms.every((perm) => sig(p.cells.map((c) => perm[c])) >= me);
+        return perms.every((perm) => sig(p.cells.map((x) => perm[x])) >= me);
       });
     }
   }
 
-  const occ = new Int16Array(N).fill(-1);
-  const remainingSizes = (from: number) => order.slice(from).map((pi) => pieces[pi].cells.length);
-  const regionShapeKey = (cells: number[]) => shapeKey(cells.map((c) => board.cells[c]), opts.moves);
-  const chosen = new Int32Array(order.length).fill(-1);
+  const cover: { c: Cls; cells: number[] }[][] = board.cells.map(() => []);
+  for (const c of classes) for (const p of c.pl) for (const x of p.cells) cover[x].push({ c, cells: p.cells });
 
-  function check(depth: number): { reason: string; cells: number[] } | null {
-    const sizes = remainingSizes(depth);
-    if (!sizes.length) return null;
-    const minSize = Math.min(...sizes);
-    const reach = new Uint8Array(N + 1);
-    reach[0] = 1;
-    for (const s of sizes) for (let v = N; v >= s; v--) if (reach[v - s]) reach[v] = 1;
+  const occ = new Int16Array(N).fill(-1);
+  let filled = 0;
+  const fits = (cells: number[]) => { for (const x of cells) if (occ[x] >= 0) return false; return true; };
+  const live = (k: { c: Cls; cells: number[] }) => k.c.used < k.c.idx.length && fits(k.cells);
+
+  function pockets(): number[][] {
     const seen = new Uint8Array(N);
+    const out: number[][] = [];
     for (let i = 0; i < N; i++) {
       if (occ[i] >= 0 || seen[i]) continue;
       const region = [i];
       seen[i] = 1;
       for (let k = 0; k < region.length; k++)
         for (const n of board.neighbors[region[k]]) if (occ[n] < 0 && !seen[n]) { seen[n] = 1; region.push(n); }
-      const s = region.length;
-      if (s < minSize) return { reason: `pocket of ${s} smaller than smallest piece (${minSize})`, cells: region };
-      if (!reach[s]) return { reason: `pocket of ${s} can't be summed from remaining pieces`, cells: region };
-      if (s < 2 * minSize) {
-        const rk = regionShapeKey(region);
-        if (!order.slice(depth).some((pi) => keys[pi] === rk))
-          return { reason: `pocket of ${s} matches no remaining shape`, cells: region };
-      }
+      out.push(region);
     }
-    return null;
+    return out;
+  }
+  const left = (): ClassLeft[] => classes.map((c) => ({ key: c.key, size: c.size, left: c.idx.length - c.used }));
+
+  function* tryPlace(k: { c: Cls; cells: number[] }): Generator<SolverEvent> {
+    const pi = k.c.idx[k.c.used++];
+    for (const x of k.cells) occ[x] = pi;
+    filled += k.cells.length;
+    stats.nodes++;
+    yield { t: 'place', piece: pi, cells: k.cells };
+    const bad = checkPockets(board, pockets(), left(), opts.moves);
+    if (bad) { stats.dead++; yield { t: 'dead', ...bad }; }
+    else yield* rec();
+    for (const x of k.cells) occ[x] = -1;
+    filled -= k.cells.length;
+    k.c.used--;
+    yield { t: 'remove', piece: pi, cells: k.cells };
   }
 
-  function* rec(depth: number): Generator<SolverEvent> {
-    if (depth === order.length) {
+  function* rec(): Generator<SolverEvent> {
+    if (filled === N) {
       stats.solutions++;
       yield { t: 'solution', assign: Int16Array.from(occ) };
       return;
     }
-    const pi = order[depth];
-    const list = pl[depth];
-    const start = prevSame[depth] >= 0 ? chosen[prevSame[depth]] + 1 : 0;
-    for (let j = start; j < list.length; j++) {
-      const cells = list[j].cells;
-      let ok = true;
-      for (const c of cells) if (occ[c] >= 0) { ok = false; break; }
-      if (!ok) continue;
-      stats.nodes++;
-      for (const c of cells) occ[c] = pi;
-      chosen[depth] = j;
-      yield { t: 'place', piece: pi, cells };
-      const bad = check(depth + 1);
-      if (bad) { stats.dead++; yield { t: 'dead', ...bad }; }
-      else yield* rec(depth + 1);
-      for (const c of cells) occ[c] = -1;
-      yield { t: 'remove', piece: pi, cells };
+    let best = -1, bestCount = Infinity;
+    for (let i = 0; i < N && bestCount > 0; i++) {
+      if (occ[i] >= 0) continue;
+      let n = 0;
+      for (const k of cover[i]) if (live(k) && ++n >= bestCount) break;
+      if (n < bestCount) { best = i; bestCount = n; }
     }
+    if (bestCount === 0) {
+      stats.dead++;
+      yield { t: 'dead', reason: "triangle can't be covered by any remaining piece", cells: [best] };
+      return;
+    }
+    for (const k of cover[best].filter(live)) yield* tryPlace(k);
   }
 
-  yield* rec(0);
+  if (anchor) for (const p of anchor.pl) yield* tryPlace({ c: anchor, cells: p.cells });
+  else yield* rec();
   yield { t: 'done', stats };
 }
