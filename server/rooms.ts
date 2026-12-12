@@ -1,0 +1,226 @@
+import type { WebSocket } from 'ws';
+import { makeBoard } from '../src/core/geometry.ts';
+import { type Round, type RoomSettings, type FillPlacement, makeRound, sanitizeSettings, scoreRound, validFill, DEFAULT_SETTINGS } from '../src/core/game.ts';
+import type { ClientMsg, Phase, RoomView, ServerMsg } from '../src/core/protocol.ts';
+import { mulberry32 } from '../src/core/rng.ts';
+
+const CUTOFF_MS = 60_000;
+const RESULTS_MS = 9_000;
+
+interface Player {
+  id: string; name: string; ready: boolean; score: number; lastPoints: number;
+  fill: FillPlacement[]; filled: number; finishedMs: number | null;
+  sock: WebSocket | null;
+}
+
+class Room {
+  players: Player[] = [];
+  phase: Phase = 'lobby';
+  round = 0;
+  current: Round | null = null;
+  roundStartedAt: number | null = null;
+  cutoffAt: number | null = null;
+  nextAt: number | null = null;
+  timer: NodeJS.Timeout | null = null;
+  constructor(public code: string, public hostId: string, public settings: RoomSettings, public seats: number) {}
+
+  view(): RoomView {
+    return {
+      code: this.code, seats: this.seats, settings: this.settings, phase: this.phase, round: this.round,
+      roundStartedAt: this.roundStartedAt, cutoffAt: this.cutoffAt, nextAt: this.nextAt,
+      holes: this.current ? this.current.fixed.filter((v) => v < 0).length : 0,
+      players: this.players.map((p) => ({
+        id: p.id, name: p.name, ready: p.ready, score: p.score, connected: !!p.sock, filled: p.filled,
+        finishedMs: p.finishedMs, lastPoints: p.lastPoints, isHost: p.id === this.hostId,
+      })),
+    };
+  }
+}
+
+export class Rooms {
+  rooms = new Map<string, Room>();
+  /** token → room code */
+  where = new Map<string, string>();
+  names = new Map<string, string>();
+  socks = new Map<string, WebSocket>();
+
+  private send(ws: WebSocket | null | undefined, m: ServerMsg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+
+  private broadcast(room: Room) {
+    const view = room.view();
+    for (const p of room.players) this.send(p.sock, { t: 'room', room: view, you: p.id });
+  }
+
+  private puzzleFor(room: Room, p: Player) {
+    if (!room.current) return;
+    const { solution, ...pub } = room.current;
+    this.send(p.sock, { t: 'puzzle', puzzle: { ...pub, round: room.round }, fill: p.fill });
+  }
+
+  private newCode() {
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    let c = '';
+    do c = Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join(''); while (this.rooms.has(c));
+    return c;
+  }
+
+  connect(token: string, ws: WebSocket) {
+    this.socks.set(token, ws);
+    const room = this.rooms.get(this.where.get(token) ?? '');
+    const p = room?.players.find((x) => x.id === token);
+    if (room && p) {
+      p.sock = ws;
+      this.broadcast(room);
+      if (room.phase === 'playing') this.puzzleFor(room, p);
+    } else this.send(ws, { t: 'room', room: null, you: token });
+  }
+
+  disconnect(token: string, ws: WebSocket) {
+    if (this.socks.get(token) !== ws) return;
+    this.socks.delete(token);
+    const room = this.rooms.get(this.where.get(token) ?? '');
+    const p = room?.players.find((x) => x.id === token);
+    if (room && p) { p.sock = null; this.broadcast(room); }
+  }
+
+  handle(token: string, m: ClientMsg) {
+    const ws = this.socks.get(token);
+    const err = (msg: string) => this.send(ws, { t: 'error', msg });
+    const room = this.rooms.get(this.where.get(token) ?? '');
+    const me = room?.players.find((x) => x.id === token);
+    const isHost = room?.hostId === token;
+
+    switch (m.t) {
+      case 'hello': {
+        this.names.set(token, String(m.name || 'Player').slice(0, 20));
+        if (me) { me.name = this.names.get(token)!; this.broadcast(room!); }
+        return;
+      }
+      case 'create': {
+        if (room) this.leave(token);
+        const code = this.newCode();
+        const r = new Room(code, token, sanitizeSettings({ ...DEFAULT_SETTINGS, ...m.settings }), clampSeats(m.seats));
+        this.rooms.set(code, r);
+        this.join(r, token);
+        return;
+      }
+      case 'join': {
+        const r = this.rooms.get(String(m.code).toUpperCase());
+        if (!r) return err('Room not found');
+        if (r.players.some((p) => p.id === token)) return this.connect(token, ws!);
+        if (r.players.length >= r.seats) return err('Room is full');
+        if (r.phase !== 'lobby') return err('Game already in progress');
+        if (room && room !== r) this.leave(token);
+        this.join(r, token);
+        return;
+      }
+      case 'leave': return this.leave(token);
+      case 'kick': {
+        if (!room || !isHost || m.id === token) return;
+        this.leave(m.id);
+        return;
+      }
+    }
+    if (!room || !me) return err('Not in a room');
+
+    switch (m.t) {
+      case 'settings':
+        if (!isHost || room.phase !== 'lobby') return;
+        room.settings = sanitizeSettings({ ...room.settings, ...m.settings });
+        room.players.forEach((p) => (p.ready = false));
+        return this.broadcast(room);
+      case 'seats':
+        if (!isHost) return;
+        room.seats = Math.max(room.players.length, clampSeats(m.seats));
+        return this.broadcast(room);
+      case 'ready':
+        if (room.phase !== 'lobby') return;
+        me.ready = !!m.ready;
+        this.broadcast(room);
+        if (room.players.length > 0 && room.players.every((p) => p.ready)) this.startRound(room);
+        return;
+      case 'fill': return this.fill(room, me, m.fill);
+      case 'toLobby':
+        if (!isHost) return;
+        this.reset(room);
+        return this.broadcast(room);
+    }
+  }
+
+  private join(r: Room, token: string) {
+    r.players.push({ id: token, name: this.names.get(token) ?? 'Player', ready: false, score: 0, lastPoints: 0, fill: [], filled: 0, finishedMs: null, sock: this.socks.get(token) ?? null });
+    this.where.set(token, r.code);
+    this.broadcast(r);
+  }
+
+  private leave(token: string) {
+    const r = this.rooms.get(this.where.get(token) ?? '');
+    this.where.delete(token);
+    if (!r) return;
+    const p = r.players.find((x) => x.id === token);
+    r.players = r.players.filter((x) => x.id !== token);
+    if (p) this.send(p.sock, { t: 'room', room: null, you: token });
+    if (!r.players.length) { if (r.timer) clearTimeout(r.timer); this.rooms.delete(r.code); return; }
+    if (r.hostId === token) r.hostId = r.players[0].id;
+    if (r.phase === 'playing') this.maybeEndRound(r);
+    this.broadcast(r);
+  }
+
+  private reset(r: Room) {
+    if (r.timer) clearTimeout(r.timer);
+    r.phase = 'lobby'; r.round = 0; r.current = null; r.cutoffAt = r.nextAt = r.roundStartedAt = null;
+    r.players.forEach((p) => { p.ready = false; p.score = 0; p.lastPoints = 0; p.fill = []; p.filled = 0; p.finishedMs = null; });
+  }
+
+  private startRound(r: Room) {
+    if (r.phase === 'lobby' && r.round === 0) r.players.forEach((p) => (p.score = 0));
+    r.round++;
+    r.current = makeRound(r.settings, mulberry32((Math.random() * 2 ** 32) >>> 0));
+    r.phase = 'playing';
+    r.roundStartedAt = Date.now();
+    r.cutoffAt = r.nextAt = null;
+    r.players.forEach((p) => { p.fill = []; p.filled = 0; p.finishedMs = null; p.lastPoints = 0; p.ready = false; });
+    this.broadcast(r);
+    r.players.forEach((p) => this.puzzleFor(r, p));
+  }
+
+  private fill(r: Room, p: Player, fill: FillPlacement[]) {
+    if (r.phase !== 'playing' || !r.current || p.finishedMs !== null || !Array.isArray(fill)) return;
+    const res = validFill(makeBoard(r.current.n), r.current, fill);
+    if (!res.valid) { this.send(p.sock, { t: 'error', msg: `Invalid move (${res.reason})` }); this.puzzleFor(r, p); return; }
+    p.fill = fill;
+    p.filled = res.filled;
+    if (res.complete) {
+      p.finishedMs = Date.now() - r.roundStartedAt!;
+      if (r.cutoffAt === null) {
+        r.cutoffAt = Date.now() + CUTOFF_MS;
+        r.timer = setTimeout(() => this.endRound(r), CUTOFF_MS);
+      }
+    }
+    this.broadcast(r);
+    this.maybeEndRound(r);
+  }
+
+  private maybeEndRound(r: Room) {
+    if (r.phase === 'playing' && r.players.every((p) => p.finishedMs !== null)) this.endRound(r);
+  }
+
+  private endRound(r: Room) {
+    if (r.phase !== 'playing') return;
+    if (r.timer) clearTimeout(r.timer);
+    const pts = scoreRound(r.players.length, r.players.map((p) => p.finishedMs));
+    r.players.forEach((p, i) => { p.lastPoints = pts[i]; p.score += pts[i]; });
+    r.cutoffAt = null;
+    if (r.round >= r.settings.rounds) {
+      r.phase = 'final';
+      r.nextAt = null;
+    } else {
+      r.phase = 'results';
+      r.nextAt = Date.now() + RESULTS_MS;
+      r.timer = setTimeout(() => this.startRound(r), RESULTS_MS);
+    }
+    this.broadcast(r);
+  }
+}
+
+const clampSeats = (n: unknown) => Math.max(1, Math.min(12, Math.round(Number(n)) || 4));
