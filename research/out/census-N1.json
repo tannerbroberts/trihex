@@ -1,0 +1,143 @@
+{
+ "n": 1,
+ "partitions": 58,
+ "distinctSets": 11,
+ "evaluated": 11,
+ "unevaluated": 0,
+ "earlyExits": 5,
+ "caps": {
+  "capSeconds": 3600,
+  "finderCap": 2000000,
+  "nodeCap": 20000000
+ },
+ "runtimeMs": 8,
+ "verdicts": {
+  "A": {
+   "pass": 5,
+   "fail": 6
+  },
+  "B": {
+   "pass": 6,
+   "fail": 5
+  },
+  "C": {
+   "pass": 6,
+   "fail": 5
+  }
+ },
+ "best": {
+  "A": {
+   "score": 6,
+   "setKeys": [
+    "6x1,1"
+   ],
+   "status": "proven"
+  },
+  "B": {
+   "score": 6,
+   "setKeys": [
+    "6x1,1"
+   ],
+   "status": "proven"
+  },
+  "C": {
+   "score": 6,
+   "setKeys": [
+    "6x1,1"
+   ],
+   "status": "proven"
+  }
+ },
+ "rows": [
+  {
+   "n": 1,
+   "setKey": "6x1,1",
+   "pieces": 6,
+   "raw": 1,
+   "unique": 1,
+   "score": 6,
+   "candidate": true,
+   "capped": false,
+   "rules": {
+    "C": "pass",
+    "A": "pass",
+    "B": "pass"
+   }
+  },
+  {
+   "n": 1,
+   "setKey": "3x1,1;-1,2",
+   "pieces": 3,
+   "raw": 2,
+   "unique": 1,
+   "score": 3,
+   "candidate": true,
+   "capped": false,
+   "rules": {
+    "C": "pass",
+    "A": "pass",
+    "B": "pass"
+   }
+  },
+  {
+   "n": 1,
+   "setKey": "1x1,1;-1,2;-2,4;1,4;-1,5|1x1,1",
+   "pieces": 2,
+   "raw": 6,
+   "unique": 1,
+   "score": 2,
+   "candidate": true,
+   "capped": false,
+   "rules": {
+    "C": "pass",
+    "A": "pass",
+    "B": "pass"
+   }
+  },
+  {
+   "n": 1,
+   "setKey": "1x1,1;-1,2;-2,4;-1,5|1x1,1;-1,2",
+   "pieces": 2,
+   "raw": 6,
+   "unique": 1,
+   "score": 2,
+   "candidate": true,
+   "capped": false,
+   "rules": {
+    "C": "pass",
+    "A": "fail",
+    "B": "pass"
+   }
+  },
+  {
+   "n": 1,
+   "setKey": "2x1,1;-1,2;-2,4",
+   "pieces": 2,
+   "raw": 3,
+   "unique": 1,
+   "score": 2,
+   "candidate": true,
+   "capped": false,
+   "rules": {
+    "C": "pass",
+    "A": "pass",
+    "B": "pass"
+   }
+  },
+  {
+   "n": 1,
+   "setKey": "1x1,1;-1,2;2,2;-2,4;1,4;-1,5",
+   "pieces": 1,
+   "raw": 1,
+   "unique": 1,
+   "score": 1,
+   "candidate": true,
+   "capped": false,
+   "rules": {
+    "C": "pass",
+    "A": "pass",
+    "B": "pass"
+   }
+  }
+ ]
+}
