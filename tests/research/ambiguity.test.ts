@@ -57,3 +57,36 @@ describe('ambiguity finder', () => {
     }
   });
 });
+
+describe('findWitness with shared placements allowed', () => {
+  it('never returns two identical tilings (area(set) > 6n²)', () => {
+    const pent = [{ x: 1, y: 1 }, { x: -1, y: 2 }, { x: -2, y: 4 }, { x: 1, y: 4 }, { x: -1, y: 5 }];
+    const set = setFromShapes([pent, [{ x: 1, y: 1 }], [{ x: 1, y: 1 }]]);
+    const r = findWitness(set, { rule: 'A', n: 1 });
+    // pentiamond + tri fill a hexagonal region two ways; the spare tri joins it, so it is not excluded
+    expect(r.status).toBe('found');
+    if (r.status === 'found') expect(verifyWitness(r.witness, set, { rule: 'A', n: 1 })).toEqual({ ok: true });
+  });
+});
+
+describe('findWitness around the excluded hexagon', () => {
+  const hexPiece = makeBoard(1).cells;
+  const tri: Cell[] = [{ x: 1, y: 1 }];
+  it('a spare shared piece next to H_1 makes a rule-A witness at n = 1', () => {
+    const set = setFromShapes([hexPiece, ...Array.from({ length: 7 }, () => tri)]);
+    const r = findWitness(set, { rule: 'A', n: 1 });
+    expect(r.status).toBe('found');
+    if (r.status === 'found') expect(verifyWitness(r.witness, set, { rule: 'A', n: 1 })).toEqual({ ok: true });
+  });
+  it('{hexagon, tri×6} has no witness at n = 1 besides two hexagons side by side', () => {
+    const set = setFromShapes([hexPiece, ...Array.from({ length: 6 }, () => tri)]);
+    const r = findWitness(set, { rule: 'A', n: 1 });
+    // X = hexagon + 6 tris over two hexagonal regions, Y = the swap: a genuine (disconnectable) witness
+    expect(r.status).toBe('found');
+    if (r.status === 'found') expect(verifyWitness(r.witness, set, { rule: 'A', n: 1 })).toEqual({ ok: true });
+  });
+  it('{hexagon, tri×6} at n = 1 under rule B has none (the only ambiguity is the whole board)', () => {
+    const set = setFromShapes([hexPiece, ...Array.from({ length: 6 }, () => tri)]);
+    expect(findWitness(set, { rule: 'B', n: 1, board: makeBoard(1) }).status).toBe('none');
+  });
+});
