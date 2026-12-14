@@ -1,4 +1,5 @@
 import { h } from '../dom.ts';
+import { Coach, coachSeen, type CoachEvent } from './coach.ts';
 import { BoardView, pieceColor, pieceSvg, svgEl } from '../svg.ts';
 import { makeBoard, SYMS, isUp, centroidScreen, trianglePoints, type Board, type Cell } from '../../core/geometry.ts';
 import { normalize, translateTo, type Piece } from '../../core/pieces.ts';
@@ -36,6 +37,7 @@ export class GameScreen {
   private selected: number | null = null;
   private drag: Drag | null = null;
   private finished = false;
+  private coach: Coach | null = null;
   private room: RoomView | null = null;
   private you = '';
   private trayEl = h('div', { class: 'tray' });
@@ -71,7 +73,13 @@ export class GameScreen {
     this.view.el.addEventListener('pointerdown', (e) => this.boardDown(e));
     this.selected = this.tray[0]?.id ?? null;
     this.draw();
+    if (!coachSeen()) this.coach = new Coach(this.el, {
+      tray: this.trayEl, board: this.view.el,
+      rotate: puzzle.moves.rotate ? this.rotBtn : null, flip: puzzle.moves.flip ? this.flipBtn : null,
+    });
   }
+
+  private tell(e: CoachEvent) { this.coach?.event(e); }
 
   /** Server sent an authoritative fill (e.g. after a rejected move or reconnect). */
   setFill(fill: FillPlacement[]) { this.fill = fill; this.draw(); }
@@ -101,7 +109,7 @@ export class GameScreen {
     this.cutEl.textContent = r.cutoffAt ? `⏱ ${Math.max(0, Math.ceil((r.cutoffAt - this.clock()) / 1000))}s left` : '';
   }
 
-  destroy() { this.drag?.ghost?.remove(); this.drag = null; }
+  destroy() { this.drag?.ghost?.remove(); this.drag = null; this.coach?.destroy(); this.coach = null; }
 
   private oppEl(p: PlayerView, holes: number) {
     const pct = holes ? Math.round((100 * p.filled) / holes) : 0;
@@ -146,6 +154,7 @@ export class GameScreen {
     if (id == null || this.placed(id) || this.finished) return;
     this.orient.set(id, normalize(this.orient.get(id)!.map(SYMS[sym])));
     this.draw();
+    this.tell('turned');
   }
 
   // ---------- dragging ----------
@@ -245,7 +254,7 @@ export class GameScreen {
     if (!d.moved) {
       // a tap: tray → select; board → piece already returned to tray
       this.selected = d.id;
-      if (d.from === 'board') this.commit(); else this.draw();
+      if (d.from === 'board') { this.commit(); this.tell('returned'); } else this.draw();
       return;
     }
     if (released && d.ok && d.snap) {
@@ -253,7 +262,8 @@ export class GameScreen {
       this.orient.set(d.id, d.cells);
       this.selected = this.tray.find((p) => !this.placed(p.id))?.id ?? null;
       this.commit();
-    } else if (d.from === 'board') this.commit();
+      if (d.from === 'tray') this.tell('placed');
+    } else if (d.from === 'board') { this.commit(); this.tell('returned'); }
     else this.draw();
   }
 }
