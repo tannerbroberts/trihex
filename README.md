@@ -7,6 +7,18 @@ A hexagon puzzle tiled with triangle pieces, plus a visual solver. You host it o
 
 ![Creative mode, solver mid-search](docs/screenshots/creative-solving.png)
 
+## Play it
+
+Open **https://TRIHEX_URL** on your phone, tap **Start a table**, and have everyone scan the QR code.
+
+<p>
+  <img src="docs/screenshots/game-night/02-home.png" width="240" alt="Home screen with Start a table">
+  <img src="docs/screenshots/game-night/05-share.png" width="240" alt="Share screen with the table's QR code">
+  <img src="docs/screenshots/game-night/11-results.png" width="240" alt="Round results and scores">
+</p>
+
+More screenshots are in [`docs/screenshots/game-night/`](docs/screenshots/game-night/).
+
 ## Creative mode
 
 The board is a hexagon with 1–4 triangles per edge, which is 6N² triangles. You can build a piece set two ways:
@@ -94,7 +106,7 @@ More:
 - The set as cell coordinates: [`k16-u16-256.json`](docs/research/session2/round3/scripts/k1617/sets/k16-u16-256.json).
 - 3D-printable pieces, a tray and a printable sheet of the solutions: [`print/k16-u16/`](print/k16-u16/).
 
-## Running it
+## Run your own copy
 
 Requires Node 24+.
 
