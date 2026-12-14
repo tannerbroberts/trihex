@@ -71,4 +71,21 @@ describe('attachWs', () => {
       a.close(); b.close();
     } finally { server.close(); }
   });
+
+  it('reconnecting the same token never trips the per-ip cap', async () => {
+    const { server, port } = await listen({ maxSocketsPerIp: 2 });
+    try {
+      const codes: number[] = [];
+      let ws!: WebSocket;
+      for (let i = 0; i < 6; i++) {
+        ws = new WebSocket(`ws://127.0.0.1:${port}/ws?token=samesame01`);
+        ws.on('error', () => {}); ws.on('close', (c) => codes.push(c));
+        await new Promise<void>((res) => ws.once('message', () => res()));
+      }
+      await new Promise((r) => setTimeout(r, 100));
+      expect(codes).not.toContain(1008);
+      expect(ws.readyState).toBe(WebSocket.OPEN);
+      ws.close();
+    } finally { server.close(); }
+  });
 });

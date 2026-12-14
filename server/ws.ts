@@ -1,18 +1,31 @@
 import type http from 'node:http';
-import { WebSocketServer } from 'ws';
+import { WebSocketServer, type WebSocket } from 'ws';
 import type { Rooms } from './rooms.ts';
 import type { ClientMsg } from '../src/core/protocol.ts';
 import { clientIp } from './limits.ts';
 
 /** Wire the /ws endpoint of `server` to `rooms`. */
-export function attachWs(server: http.Server, rooms: Rooms, opts: { maxSocketsPerIp?: number; trustProxy?: boolean } = {}) {
-  const maxPerIp = opts.maxSocketsPerIp ?? 30;
+export function attachWs(server: http.Server, rooms: Rooms, opts: { maxSocketsPerIp?: number; trustProxy?: boolean; heartbeatMs?: number } = {}) {
+  const maxPerIp = opts.maxSocketsPerIp ?? 100;
   const open = new Map<string, number>();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   server.on('upgrade', (req, sock, head) => {
     if (req.url?.startsWith('/ws')) wss.handleUpgrade(req, sock, head, (ws) => wss.emit('connection', ws, req));
   });
+  // drop sockets that missed the last ping (sleeping phones), so they stop counting against the cap
+  const alive = new WeakSet<WebSocket>();
+  const beat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!alive.has(ws)) { ws.terminate(); continue; }
+      alive.delete(ws);
+      ws.ping();
+    }
+  }, opts.heartbeatMs ?? 30_000);
+  beat.unref();
+  wss.on('close', () => clearInterval(beat));
   wss.on('connection', (ws, req) => {
+    alive.add(ws);
+    ws.on('pong', () => alive.add(ws));
     const ip = clientIp(req, !!opts.trustProxy);
     const n = open.get(ip) ?? 0;
     // too many sockets from one address: refuse right after upgrade, never counted

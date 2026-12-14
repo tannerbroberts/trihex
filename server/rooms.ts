@@ -88,7 +88,10 @@ export class Rooms {
   }
 
   connect(token: string, ws: WebSocket) {
+    const old = this.socks.get(token);
     this.socks.set(token, ws);
+    // the stale socket's close is ignored by disconnect() since socks no longer points at it
+    if (old && old !== ws) old.terminate?.();
     const room = this.rooms.get(this.where.get(token) ?? '');
     const p = room?.players.find((x) => x.id === token);
     if (room && p) {

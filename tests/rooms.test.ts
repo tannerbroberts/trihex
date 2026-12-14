@@ -181,3 +181,18 @@ describe('limits and error codes', () => {
     expect(socks.flatMap((s) => s.msgs).filter((m) => m.t === 'error')).toEqual([]);
   });
 });
+
+describe('reconnect', () => {
+  it('replacing a socket terminates the old one and keeps the player connected', () => {
+    const { rooms, conn, s } = setup();
+    conn('a');
+    rooms.handle(TOK.a, { t: 'create', settings: { n: 2, min: 3, max: 4, missing: 2 }, seats: 4 });
+    const old = s.a as unknown as { terminate: () => void };
+    let killed = 0; old.terminate = () => { killed++; };
+    const oldSock = s.a;
+    conn('a');
+    expect(killed).toBe(1);
+    rooms.disconnect(TOK.a, oldSock as unknown as WebSocket);
+    expect(s.a.room!.players[0].connected).toBe(true);
+  });
+});
