@@ -9,7 +9,7 @@ A hexagon puzzle tiled with triangle pieces, plus a visual solver. Play it on yo
 
 ## Play it
 
-Open **https://TRIHEX_URL** on your phone, tap **Start a table**, and have everyone scan the QR code.
+Open **https://trihex-production.up.railway.app** on your phone, tap **Start a table**, and have everyone scan the QR code.
 
 <p>
   <img src="docs/screenshots/game-night/02-home.png" width="240" alt="Home screen with Start a table">
