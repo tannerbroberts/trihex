@@ -2,8 +2,9 @@ import type { WebSocket } from 'ws';
 import { randomUUID } from 'node:crypto';
 import { makeBoard } from '../src/core/geometry.ts';
 import { type Round, type RoomSettings, type FillPlacement, makeRound, sanitizeSettings, scoreRound, validFill, DEFAULT_SETTINGS } from '../src/core/game.ts';
-import type { ClientMsg, Phase, RoomView, ServerMsg } from '../src/core/protocol.ts';
+import type { ClientMsg, ErrorCode, Phase, RoomView, ServerMsg } from '../src/core/protocol.ts';
 import { mulberry32 } from '../src/core/rng.ts';
+import { RateLimiter } from './limits.ts';
 
 const CUTOFF_MS = 60_000;
 const RESULTS_MS = 9_000;
@@ -47,12 +48,24 @@ class Room {
   }
 }
 
+export interface Limits { maxRooms: number; createsPerMin: number; joinsPerMin: number }
+const DEFAULT_LIMITS: Limits = { maxRooms: 500, createsPerMin: 10, joinsPerMin: 60 };
+
 export class Rooms {
   rooms = new Map<string, Room>();
   /** token → room code */
   where = new Map<string, string>();
   names = new Map<string, string>();
   socks = new Map<string, WebSocket>();
+  private limits: Limits;
+  private creates: RateLimiter;
+  private joins: RateLimiter;
+
+  constructor(limits: Partial<Limits> = {}) {
+    this.limits = { ...DEFAULT_LIMITS, ...limits };
+    this.creates = new RateLimiter(this.limits.createsPerMin, 60_000);
+    this.joins = new RateLimiter(this.limits.joinsPerMin, 60_000);
+  }
 
   private send(ws: WebSocket | null | undefined, m: ServerMsg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 
@@ -123,9 +136,9 @@ export class Rooms {
     this.rooms.delete(r.code);
   }
 
-  handle(token: string, m: ClientMsg) {
+  handle(token: string, m: ClientMsg, ip = 'local') {
     const ws = this.socks.get(token);
-    const err = (msg: string) => this.send(ws, { t: 'error', msg });
+    const err = (msg: string, code?: ErrorCode) => this.send(ws, { t: 'error', msg, code });
     const room = this.rooms.get(this.where.get(token) ?? '');
     const me = room?.players.find((x) => x.id === token);
     const isHost = room?.hostId === token;
@@ -137,6 +150,8 @@ export class Rooms {
         return;
       }
       case 'create': {
+        if (!this.creates.hit(ip)) return err('Too many tables started. Try again in a minute.', 'rate_limited');
+        if (this.rooms.size >= this.limits.maxRooms && !(room && room.players.length === 1)) return err('All tables are busy right now. Try again soon.', 'busy');
         if (room) this.leave(token);
         const code = this.newCode();
         const r = new Room(code, token, sanitizeSettings({ ...DEFAULT_SETTINGS, ...m.settings }), clampSeats(m.seats));
@@ -145,10 +160,11 @@ export class Rooms {
         return;
       }
       case 'join': {
+        if (!this.joins.hit(ip)) return err('Too many attempts. Try again in a minute.', 'rate_limited');
         const r = this.rooms.get(String(m.code).toUpperCase());
-        if (!r) return err('Room not found');
+        if (!r) return err('Room not found', 'not_found');
         if (r.players.some((p) => p.id === token)) return this.connect(token, ws!);
-        if (r.players.length >= r.seats) return err('Room is full');
+        if (r.players.length >= r.seats) return err('Room is full', 'full');
         if (r.phase !== 'lobby') return err('Game already in progress');
         if (room && room !== r) this.leave(token);
         this.join(r, token);

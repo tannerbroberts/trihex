@@ -20,7 +20,7 @@ const rooms = new Rooms();
 
 const app = createApp({ prod, store });
 const server = http.createServer(app);
-attachWs(server, rooms);
+attachWs(server, rooms, { trustProxy: prod });
 
 if (!prod) {
   const { createServer } = await import('vite');

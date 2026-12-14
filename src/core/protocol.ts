@@ -29,7 +29,9 @@ export type ClientMsg =
   | { t: 'kick'; id: string }
   | { t: 'toLobby' };
 
+export type ErrorCode = 'not_found' | 'full' | 'busy' | 'rate_limited';
+
 export type ServerMsg =
   | { t: 'room'; room: RoomView | null; you: string }
   | { t: 'puzzle'; puzzle: PuzzleView; fill: FillPlacement[] }
-  | { t: 'error'; msg: string };
+  | { t: 'error'; msg: string; code?: ErrorCode };

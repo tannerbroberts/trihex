@@ -5,9 +5,9 @@ import { WebSocket } from 'ws';
 import { attachWs } from '../server/ws.ts';
 import { Rooms } from '../server/rooms.ts';
 
-function listen() {
+function listen(opts?: { maxSocketsPerIp?: number }) {
   const server = http.createServer();
-  attachWs(server, new Rooms());
+  attachWs(server, new Rooms(), opts);
   return new Promise<{ server: http.Server; port: number }>((res) =>
     server.listen(0, '127.0.0.1', () => res({ server, port: (server.address() as net.AddressInfo).port })));
 }
@@ -54,6 +54,21 @@ describe('attachWs', () => {
         ws.on('error', () => {});
       });
       expect(code).toBe(1009);
+    } finally { server.close(); }
+  });
+
+  it('caps sockets per ip', async () => {
+    const { server, port } = await listen({ maxSocketsPerIp: 2 });
+    try {
+      const open = (tok: string) => new Promise<WebSocket>((res) => { const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?token=${tok}`); ws.on('error', () => {}); ws.on('open', () => res(ws)); });
+      const a = await open('capcap0001'), b = await open('capcap0002');
+      const code = await new Promise<number>((res) => {
+        const c = new WebSocket(`ws://127.0.0.1:${port}/ws?token=capcap0003`);
+        c.on('error', () => {}); c.on('close', (n) => res(n));
+      });
+      expect(code).toBe(1008);
+      expect([a.readyState, b.readyState]).toEqual([WebSocket.OPEN, WebSocket.OPEN]);
+      a.close(); b.close();
     } finally { server.close(); }
   });
 });

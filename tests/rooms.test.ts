@@ -134,3 +134,50 @@ describe('Rooms', () => {
     expect(rooms.rooms.size).toBe(1);
   });
 });
+
+describe('limits and error codes', () => {
+  const settings = { n: 2, min: 3, max: 4, missing: 2 };
+  const lastErr = (s: Sock) => s.last('error');
+  const sock = (rooms: Rooms, tok: string) => { const s = new Sock(); rooms.connect(tok, s as unknown as WebSocket); return s; };
+
+  it('unknown code errors with not_found', () => {
+    const { rooms, conn, s } = setup();
+    conn('a');
+    rooms.handle(TOK.a, { t: 'join', code: 'ZZZZ' });
+    expect(lastErr(s.a)?.code).toBe('not_found');
+  });
+
+  it('room cap returns busy', () => {
+    const rooms = new Rooms({ maxRooms: 1 });
+    const a = sock(rooms, TOK.a), b = sock(rooms, TOK.b);
+    rooms.handle(TOK.a, { t: 'create', settings, seats: 4 });
+    rooms.handle(TOK.b, { t: 'create', settings, seats: 4 });
+    expect(lastErr(b)?.code).toBe('busy');
+    expect(lastErr(a)).toBeUndefined();
+    expect(rooms.rooms.size).toBe(1);
+  });
+
+  it('create rate limit per ip', () => {
+    const rooms = new Rooms({ createsPerMin: 2 });
+    const t = ['t1111111', 't2222222', 't3333333', 't4444444'];
+    const socks = t.map((k) => sock(rooms, k));
+    rooms.handle(t[0], { t: 'create', settings, seats: 4 }, '1.1.1.1');
+    rooms.handle(t[1], { t: 'create', settings, seats: 4 }, '1.1.1.1');
+    rooms.handle(t[2], { t: 'create', settings, seats: 4 }, '1.1.1.1');
+    expect(lastErr(socks[2])?.code).toBe('rate_limited');
+    rooms.handle(t[3], { t: 'create', settings, seats: 4 }, '2.2.2.2');
+    expect(lastErr(socks[3])).toBeUndefined();
+    expect(socks[3].room).not.toBeNull();
+  });
+
+  it('one IP can seat a full table', () => {
+    const rooms = new Rooms();
+    const t = Array.from({ length: 12 }, (_, i) => `seat${String(i).padStart(4, '0')}`);
+    const socks = t.map((k) => sock(rooms, k));
+    rooms.handle(t[0], { t: 'create', settings, seats: 12 }, '5.5.5.5');
+    const code = socks[0].room!.code;
+    for (const k of t.slice(1)) rooms.handle(k, { t: 'join', code }, '5.5.5.5');
+    expect(socks[0].room!.players).toHaveLength(12);
+    expect(socks.flatMap((s) => s.msgs).filter((m) => m.t === 'error')).toEqual([]);
+  });
+});
