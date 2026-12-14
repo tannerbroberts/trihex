@@ -294,7 +294,7 @@
 - [ ] **Step 2: Capture screenshots** at 390×844 into `docs/screenshots/game-night/`: `01-welcome`, `02-home`, `03-setup-difficulty`, `04-setup-rounds`, `05-share`, `06-lobby`, `07-asking`, `08-host-banner-in-game`, `09-waiting`, `10-coach`, `11-results`, `12-final`, `13-table-ended`.
 - [ ] **Step 3: Run** `npm run typecheck && npm test && npm run build`. Expected: PASS, and the build writes `dist/`.
 - [ ] **Step 4: Commit** `feat(client): game-night visual polish`.
-- [ ] **Step 5: STOP. Show Tanner the 13 screenshots and wait for approval.** Fix what he asks for, then recapture. Task 10's deploy doesn't start until he approves.
+- [ ] **Step 5: STOP. Show Tanner the 13 screenshots and wait for approval.** Fix what they ask for, then recapture. Task 10's deploy doesn't start until they approve.
 
 ### Task 10: Railway deploy
 
