@@ -63,7 +63,7 @@ export function renderSetup(container: HTMLElement, onCreate: (settings: RoomSet
       h('h1', { class: 'setup-title' }, 'How many rounds?'),
       h('div', { class: 'rounds' }, ROUND_CHOICES.map((r) =>
         h('button', { type: 'button', class: `round-btn${r === rounds ? ' on' : ''}`, 'aria-pressed': r === rounds, onClick: () => { rounds = r; draw(); } }, String(r)))),
-      h('div', { class: 'sticky-cta' }, h('button', { class: 'btn primary big', onClick: () => onCreate({ ...shape, rounds }) }, 'Create table')),
+      h('div', { class: 'sticky-cta' }, h('button', { class: 'btn primary big', onClick: (e: Event) => { const b = e.currentTarget as HTMLButtonElement; if (b.disabled) return; b.disabled = true; setTimeout(() => { b.disabled = false; }, 4000); onCreate({ ...shape, rounds }); } }, 'Create table')),
     ];
   }
 

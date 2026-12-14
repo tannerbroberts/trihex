@@ -232,7 +232,7 @@ svg.board { width: 100%; height: 100%; display: block; touch-action: none; user-
 .share { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
 .link-row { display: flex; gap: 8px; align-items: center; justify-content: center; }
 .link-row code { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.seat .kick { margin-left: auto; border: 0; background: rgba(255,107,138,.15); color: var(--bad); width: 24px; height: 24px; border-radius: 8px; font-weight: 800; cursor: pointer; flex: none; }
+.seat .kick { margin: -10px -12px -10px auto; border: 0; background: none; color: var(--bad); width: 44px; height: 44px; font-weight: 800; font-size: 20px; cursor: pointer; flex: none; }
 .seat.off, .opp.off { opacity: .5; }
 .prow.me { box-shadow: inset 0 0 0 1px rgba(124,156,255,.6); }
 .round-tag { color: var(--muted); font-size: 13px; }
@@ -300,3 +300,38 @@ svg.board { width: 100%; height: 100%; display: block; touch-action: none; user-
   .welcome .logo, .hero .logo { animation: none; }
   .btn, .tier, .round-btn, .dots i { transition: none; }
 }
+
+/* ---------- share, lobby, join requests ---------- */
+.share-screen { gap: 12px; }
+.share-head { text-align: center; }
+.share-head h1 { margin: 6px 0 4px; font-size: 24px; overflow-wrap: anywhere; }
+.share-head p { margin: 0; }
+.qr.big { width: min(100%, 340px); margin: 0 auto; flex: none; }
+.qr.failed::after { content: 'Use Send link instead'; color: #0b0e1c; font-weight: 700; display: block; text-align: center; padding-top: 40%; }
+.joined { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 40px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: var(--surface2); font-weight: 700; max-width: 100%; }
+.chip i { color: var(--good); font-style: normal; }
+.chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip.pop { animation: popin .35s cubic-bezier(.2,1.4,.4,1); }
+.share-actions { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
+.share-actions .btn { width: 100%; }
+@keyframes popin { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+.lobby .row.between { align-items: center; margin-bottom: 8px; }
+.lobby .row.between h3 { margin: 0; }
+.lobby .row.between .btn { min-height: 44px; }
+.fold { appearance: none; width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: center; background: none; border: 0; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
+.fold .chev { color: var(--muted); font-size: 22px; }
+.lobby .settings-grid { margin-top: 10px; }
+.lobby .namecard { margin-top: 6px; }
+.req .req-card { text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: stretch; margin-top: 8vh; }
+.req .req-card h2 { margin: 0; overflow-wrap: anywhere; }
+.req .req-card .spinner { align-self: center; }
+.req-name { margin: 0; font-size: 22px; font-weight: 800; color: var(--accent); overflow-wrap: anywhere; }
+.admit-layer { position: fixed; top: 0; left: 0; right: 0; z-index: 60; pointer-events: none; display: flex; justify-content: center; padding: max(8px, env(safe-area-inset-top)) 10px 0; }
+.admit-stack { display: flex; flex-direction: column; gap: 6px; width: min(100%, 560px); max-height: 40vh; overflow-y: auto; }
+.admit { pointer-events: auto; display: flex; align-items: center; gap: 8px; background: rgba(20,24,48,.97); border: 1px solid rgba(124,156,255,.6); border-radius: 14px; padding: 6px 6px 6px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.5); animation: dropin .35s cubic-bezier(.2,1.2,.4,1); }
+.admit .who { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admit .btn { min-height: 44px; min-width: 44px; padding: 0 12px; flex: none; }
+@keyframes dropin { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
+@media (max-width: 360px) { .admit { gap: 4px; padding-left: 8px; } .admit .btn { padding: 0 8px; font-size: 14px; } .admit .who { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .chip.pop, .admit { animation: none; } }
