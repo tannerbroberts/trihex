@@ -7,6 +7,7 @@ import { settingsForm } from './settings.ts';
 import { renderSetup } from './setup.ts';
 import { GameScreen, fmtTime } from './game.ts';
 import { renderShare, updateShare } from './share.ts';
+import { celebrate } from '../fx.ts';
 import { adminBanner, pendingKey, goneCopy, askingScreen, declinedScreen } from './requests.ts';
 
 type Screen = 'connecting' | 'create' | 'joining' | 'gone' | 'share' | 'lobby' | 'game' | 'results' | 'asking' | 'declined' | 'waiting';
@@ -31,6 +32,9 @@ export function renderPlay(app: HTMLElement, code?: string) {
   let offSetup: (() => void) | null = null;
   let lanBase: string | null = null;
   let online = false;
+  let cheered = ''; // phase:round already celebrated on the results screen
+  let seen: Set<string> | null = null; // lobby seats already shown, so only newcomers pop in
+  let wasReady = new Set<string>();
   const clock = () => Date.now() + offset;
 
   const root = h('div');
@@ -97,6 +101,8 @@ export function renderPlay(app: HTMLElement, code?: string) {
       hadRoom = true;
       if (code !== room.code) { code = room.code; history.replaceState(null, '', `#/r/${room.code}`); }
       if (prev && prev.phase !== room.phase && room.phase === 'playing') navigator.vibrate?.(30);
+      const was = prev?.players.find((p) => p.id === you), now = room.players.find((p) => p.id === you);
+      if (room.phase === 'playing' && prev?.round === room.round && was?.finishedMs == null && now?.finishedMs != null) celebrate(root);
     } else if (hadRoom) {
       goneMsg = 'You left the room.';
       screen = 'gone';
@@ -133,7 +139,10 @@ export function renderPlay(app: HTMLElement, code?: string) {
     if (key !== screenKey) {
       screenKey = key;
       offSetup?.(); offSetup = null;
-      root.replaceChildren(build());
+      const el = build();
+      // fade and slide in; the game only fades, because the coach is fixed inside it
+      el.classList.add(screen === 'game' ? 'screen-fade' : 'screen-in');
+      root.replaceChildren(el);
     }
     update();
     updateBanner();
@@ -203,7 +212,7 @@ export function renderPlay(app: HTMLElement, code?: string) {
       case 'game':
         return game!.el;
       case 'results':
-        return h('div', { class: 'play' }, topbar(h('span', { class: 'code-pill' }, room!.code)), slot('head'), slot('podium', 'podium'), slot('foot', 'sticky-cta'));
+        return h('div', { class: 'play' }, topbar(h('span', { class: 'code-pill' }, room!.code)), slot('head', 'results-head'), slot('podium', 'podium'), slot('foot', 'sticky-cta'));
       case 'waiting':
         return h('div', { class: 'play' }, topbar(h('span', { class: 'code-pill' }, room!.code)),
           h('div', { class: 'card req-card' }, h('h2', null, 'You\'re in! You\'ll play from the next round')), slot('podium', 'podium'));
@@ -232,10 +241,13 @@ export function renderPlay(app: HTMLElement, code?: string) {
     const host = !!me?.isHost;
     slots.seathead.replaceChildren(h('h3', null, `Players ${r.players.length}`),
       h('button', { class: 'btn', onClick: () => { showShare = true; render(); } }, 'Invite more'));
-    slots.seats.replaceChildren(...r.players.map((p) => h('div', { class: `seat taken${p.ready ? ' ready' : ''}${p.connected ? '' : ' off'}` },
+    const fresh = (p: (typeof r.players)[number]) => `${seen && !seen.has(p.id) ? ' pop' : ''}${seen && p.ready && !wasReady.has(p.id) ? ' just-ready' : ''}`;
+    slots.seats.replaceChildren(...r.players.map((p) => h('div', { class: `seat taken${p.ready ? ' ready' : ''}${p.connected ? '' : ' off'}${fresh(p)}` },
       h('div', { class: 'nm' }, p.isHost ? '👑' : null, h('span', null, p.name + (p.id === you ? ' (you)' : '')),
         (host || !p.connected) && p.id !== you ? h('button', { class: 'kick', 'aria-label': `remove ${p.name}`, onClick: () => net.send({ t: 'kick', id: p.id }) }, '×') : null),
-      h('div', { class: 'st' }, !p.connected ? 'offline' : p.ready ? 'ready' : 'not ready'))));
+      h('div', { class: 'st' }, p.ready && p.connected ? h('i', { class: 'ready-dot' }) : null, !p.connected ? 'offline' : p.ready ? 'ready' : 'not ready'))));
+    seen = new Set(r.players.map((p) => p.id));
+    wasReady = new Set(r.players.filter((p) => p.ready).map((p) => p.id));
     const tier = presetOf(r.settings);
     const summary = `Puzzle: ${tier ? PRESETS[tier].label : 'Custom'} · ${r.settings.rounds} ${r.settings.rounds === 1 ? 'round' : 'rounds'}`;
     slots.sethead.replaceChildren(h('button', { type: 'button', class: 'fold', 'aria-expanded': settingsOpen, onClick: () => { settingsOpen = !settingsOpen; updateLobby(); } },
@@ -251,7 +263,7 @@ export function renderPlay(app: HTMLElement, code?: string) {
     const ranked = [...room!.players].sort((a, b) => b.score - a.score);
     return ranked.map((p) => {
       const rank = ranked.findIndex((q) => q.score === p.score) + 1;
-      return h('div', { class: `prow${rank === 1 ? ' first' : ''}${p.id === you ? ' me' : ''}` },
+      return h('div', { class: `prow${rank === 1 && p.score > 0 ? ' first' : ''}${p.id === you ? ' me' : ''}` },
         h('span', { class: 'rk' }, String(rank)),
         h('div', null, h('div', { style: 'font-weight:700' }, p.name), h('div', { class: 'muted', style: 'font-size:12px' }, p.waiting ? 'joining next round' : room!.phase === 'playing' ? 'playing now' : p.finishedMs != null ? `solved in ${fmtTime(p.finishedMs)}` : 'did not finish')),
         h('span', { class: 'pts' }, h('span', { class: 'gain' }, p.lastPoints ? `+${p.lastPoints} ` : ''), String(p.score)));
@@ -262,13 +274,20 @@ export function renderPlay(app: HTMLElement, code?: string) {
     const r = room!;
     const final = r.phase === 'final';
     const host = r.players.find((p) => p.id === you)?.isHost;
-    slots.head.replaceChildren(h('h2', { style: 'margin:0' }, final ? 'Final standings' : `Round ${r.round} of ${r.settings.rounds}`),
+    slots.head.replaceChildren(h('h2', null, final ? 'Final standings' : `Round ${r.round} of ${r.settings.rounds}`),
       h('p', { class: 'countdown', 'data-next': '1', hidden: final }, ''),
       r.players.find((p) => p.id === you)?.waiting ? h('p', { class: 'muted' }, 'You\'ll play from the next round') : h('span'));
     slots.podium.replaceChildren(...standings());
-    slots.foot.replaceChildren(final
-      ? (host ? h('button', { class: 'btn primary big', onClick: () => net.send({ t: 'toLobby' }) }, 'Back to lobby') : h('p', { class: 'countdown' }, 'Waiting for the host…'))
-      : h('span'));
+    slots.foot.replaceChildren(...(final
+      ? [host ? h('button', { class: 'btn primary big', onClick: () => net.send({ t: 'toLobby' }) }, 'Back to lobby') : h('p', { class: 'countdown' }, 'Waiting for the host…')]
+      : []));
+    const key = `${r.phase}:${r.round}`;
+    if (cheered !== key) {
+      cheered = key;
+      const me = r.players.find((p) => p.id === you);
+      const top = Math.max(...r.players.map((p) => p.score));
+      if (me && !me.waiting && (final ? me.score > 0 && me.score === top : me.lastPoints > 0)) celebrate(root);
+    }
   }
 
   // ---------- ticking clocks ----------

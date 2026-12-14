@@ -7,7 +7,7 @@ export function renderWelcome(app: HTMLElement, onDone: () => void): () => void 
   const go = h('button', { class: 'btn primary big', disabled: true, onClick: submit }, "Let's go");
   const input = h('input', {
     class: 'input big-input', placeholder: 'Ann', maxLength: NAME_MAX, autocomplete: 'given-name', enterKeyHint: 'go',
-    'aria-label': 'Your name',
+    'aria-label': 'Your name', autofocus: true,
     onInput: () => { go.disabled = needsName(input.value); },
   });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
@@ -17,9 +17,10 @@ export function renderWelcome(app: HTMLElement, onDone: () => void): () => void 
     onDone();
   }
   app.append(h('div', { class: 'welcome' },
-    logo(120),
+    logo(120, { animated: true }),
     h('h1', null, 'Welcome to Trihex!'),
     h('p', null, 'What should we call you?'),
     input, go));
+  input.focus({ preventScroll: true });
   return () => {};
 }

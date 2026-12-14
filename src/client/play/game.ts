@@ -1,6 +1,7 @@
 import { h } from '../dom.ts';
 import { Coach, coachSeen, type CoachEvent } from './coach.ts';
-import { BoardView, pieceColor, pieceSvg, svgEl } from '../svg.ts';
+import { BoardView, pieceColor, pieceSvg, shapeOutline, svgEl } from '../svg.ts';
+import { reducedMotion } from '../fx.ts';
 import { makeBoard, SYMS, isUp, centroidScreen, trianglePoints, type Board, type Cell } from '../../core/geometry.ts';
 import { normalize, translateTo, type Piece } from '../../core/pieces.ts';
 import type { FillPlacement } from '../../core/game.ts';
@@ -246,6 +247,20 @@ export class GameScreen {
     layer.append(g);
   }
 
+  /** A placed piece lands with a small scale bounce, drawn on the overlay so redraws can't cut it short. */
+  private bounce(cells: number[], id: number) {
+    if (reducedMotion() || !Element.prototype.animate) return;
+    const cs = cells.map((c) => this.board.cells[c]);
+    const mid = cs.map(centroidScreen).reduce((a, p) => [a[0] + p[0] / cs.length, a[1] + p[1] / cs.length], [0, 0]);
+    const g = svgEl('g', { class: 'snap-pop' });
+    for (const c of cs) g.append(svgEl('polygon', { points: pts(trianglePoints(c)), fill: pieceColor(id), stroke: pieceColor(id), 'stroke-width': 0.03 }));
+    g.append(svgEl('path', { d: shapeOutline(cs), class: 'outline' }));
+    g.style.transformOrigin = `${mid[0]}px ${mid[1]}px`;
+    this.view.overlayLayer.append(g);
+    const a = g.animate([{ transform: 'scale(1.16)' }, { transform: 'scale(0.96)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+    a.onfinish = a.oncancel = () => g.remove();
+  }
+
   private dragEnd(released: boolean) {
     const d = this.drag!;
     this.drag = null;
@@ -262,6 +277,7 @@ export class GameScreen {
       this.orient.set(d.id, d.cells);
       this.selected = this.tray.find((p) => !this.placed(p.id))?.id ?? null;
       this.commit();
+      this.bounce(d.snap, d.id);
       if (d.from === 'tray') this.tell('placed');
     } else if (d.from === 'board') { this.commit(); this.tell('returned'); }
     else this.draw();

@@ -119,13 +119,16 @@ export function hexCorners(n: number, grow = 0): [number, number][] {
   return [0, 1, 2, 3, 4, 5].map((k) => [r * Math.cos((Math.PI / 3) * k), -r * Math.sin((Math.PI / 3) * k)] as [number, number]);
 }
 
-/** Cheap static SVG string (for galleries). */
-export function boardThumb(board: Board, owner: ArrayLike<number>, colorOf: ColorOf): string {
-  let s = `<svg viewBox="${boardViewBox(board, 0.15)}" class="thumb">`;
+/** Cheap static SVG string (for galleries). `framed` adds the board rim and a grid in empty cells. */
+export function boardThumb(board: Board, owner: ArrayLike<number>, colorOf: ColorOf, framed = false): string {
+  let s = `<svg viewBox="${boardViewBox(board, framed ? 0.22 : 0.15)}" class="thumb">`;
+  if (framed) s += `<polygon class="thumb-rim" points="${pts(hexCorners(board.n, 0.14))}"/>`;
   board.cells.forEach((c, i) => {
     const o = owner[i];
     const f = o >= 0 ? colorOf(o) : '#1b2142';
-    s += `<polygon points="${pts(trianglePoints(c))}" fill="${f}" stroke="${f}" stroke-width="0.02"/>`;
+    // framed: empty triangles keep a faint grid so the gap reads as slots to fill
+    const st = o < 0 && framed ? 'rgba(255,255,255,0.13)' : f;
+    s += `<polygon points="${pts(trianglePoints(c))}" fill="${f}" stroke="${st}" stroke-width="${o < 0 && framed ? 0.04 : 0.02}"/>`;
   });
   s += `<path d="${outlinePath(board, owner)}" class="outline"/></svg>`;
   return s;

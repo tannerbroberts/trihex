@@ -34,17 +34,19 @@ export function toast(msg: string, kind: 'info' | 'error' | 'good' = 'info', ms 
 
 export const isPhone = () => matchMedia('(max-width: 820px), (pointer: coarse)').matches;
 
-export function logo(size = 28) {
+/** The triangle-hexagon logo. `animated`: the six triangles fly in, then the whole mark turns slowly. */
+export function logo(size = 28, opts: { animated?: boolean } = {}) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', '-1.1 -1 2.2 2');
   s.setAttribute('width', String(size));
   s.setAttribute('height', String(size));
   s.classList.add('logo');
+  if (opts.animated) s.classList.add('logo-anim');
   const c = (k: number) => [Math.cos((Math.PI / 3) * k), -Math.sin((Math.PI / 3) * k)];
   let inner = '';
   for (let k = 0; k < 6; k++) {
     const [ax, ay] = c(k), [bx, by] = c(k + 1);
-    inner += `<polygon points="0,0 ${ax},${ay} ${bx},${by}" fill="hsl(${200 + k * 137.5} 72% 62%)" stroke="#0b0e1c" stroke-width="0.06"/>`;
+    inner += `<polygon points="0,0 ${ax},${ay} ${bx},${by}" fill="hsl(${200 + k * 137.5} 72% 62%)" stroke="#0b0e1c" stroke-width="0.06" style="--k:${k}"/>`;
   }
   s.innerHTML = inner;
   return s;

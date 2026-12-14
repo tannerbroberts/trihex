@@ -88,7 +88,9 @@ export class Coach {
       cx = (Math.min(...rs.map((q) => q.left)) + Math.max(...rs.map((q) => q.right))) / 2;
       bottom = Math.min(...rs.map((q) => q.top));
     } else { const b = r(a.board); cx = b.left + b.width / 2; bottom = b.bottom; }
-    // fixed to the viewport so it floats over the board without shifting layout
+    // fixed to the viewport so it floats over the board without shifting layout; kept 8px inside the screen edges
+    const half = this.bubble.offsetWidth / 2, vw = document.documentElement.clientWidth;
+    cx = Math.max(8 + half, Math.min(vw - 8 - half, cx));
     this.bubble.style.left = `${cx}px`;
     this.bubble.style.top = `${bottom - 8}px`;
   }

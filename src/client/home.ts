@@ -7,7 +7,7 @@ export function renderHome(app: HTMLElement) {
 
   app.append(h('div', { class: 'home' },
     h('div', { class: 'hero' },
-      logo(120),
+      logo(120, { animated: true }),
       h('h1', null, 'Trihex'),
       h('p', null, 'Race to fill the hexagon with friends.'),
     ),

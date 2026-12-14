@@ -1,5 +1,6 @@
 import { h } from '../dom.ts';
-import { DEFAULT_SETTINGS, type RoomSettings } from '../../core/game.ts';
+import { DEFAULT_SETTINGS, makeRound, type RoomSettings } from '../../core/game.ts';
+import { mulberry32 } from '../../core/rng.ts';
 import { makeBoard } from '../../core/geometry.ts';
 import { boardThumb, pieceColor } from '../svg.ts';
 import { PRESETS, presetOf, ROUND_CHOICES, DEFAULT_ROUNDS, type PresetKey } from '../presets.ts';
@@ -7,18 +8,18 @@ import { settingsForm } from './settings.ts';
 
 type Shape = Omit<RoomSettings, 'rounds'>;
 
-/** Small static board: pieces in groups of average size, `missing` of them blanked out. */
+const previews = new Map<string, string>();
+/** A small real puzzle for these settings: a seeded carve with its gap, so it reads as a trihex board. */
 function preview(s: Shape): string {
-  const board = makeBoard(s.n);
-  const avg = Math.max(1, Math.round((s.min + s.max) / 2));
-  const groups = Math.ceil(board.cells.length / avg);
-  const holes = new Set<number>();
-  const want = Math.min(s.missing, Math.floor(groups / 2));
-  const start = s.connected ? Math.floor((groups - want) / 2) : 0;
-  const stride = s.connected ? 1 : Math.max(1, Math.floor(groups / want));
-  for (let k = 0; k < want; k++) holes.add(Math.min(groups - 1, start + k * stride));
-  const owner = board.cells.map((_, i) => { const g = Math.floor(i / avg); return holes.has(g) ? -1 : g; });
-  return boardThumb(board, owner, (g) => pieceColor(g, 58));
+  const key = JSON.stringify(s);
+  let svg = previews.get(key);
+  if (!svg) {
+    const seed = [s.n, s.min, s.max, s.missing, +s.connected].reduce((a, v) => (a * 31 + v) | 0, 7);
+    const { fixed } = makeRound({ ...s, rounds: 1 }, mulberry32(seed));
+    svg = boardThumb(makeBoard(s.n), fixed, (g) => pieceColor(g, 60), true);
+    previews.set(key, svg);
+  }
+  return svg;
 }
 
 /** The two-step host flow: how tricky, then how many rounds. */
@@ -37,13 +38,17 @@ export function renderSetup(container: HTMLElement, onCreate: (settings: RoomSet
 
   function pick(k: PresetKey) { shape = { ...PRESETS[k].settings }; draw(); }
 
+  function art(s: Shape, cls = 'tier-art') {
+    const el = h('div', { class: cls, 'aria-hidden': 'true' });
+    el.innerHTML = preview(s);
+    return el;
+  }
+
   function card(k: PresetKey, selected: PresetKey | null) {
     const p = PRESETS[k];
-    const el = h('button', { type: 'button', class: `tier${k === selected ? ' on' : ''}`, 'aria-pressed': k === selected, onClick: () => pick(k) },
-      h('div', { class: 'tier-art' }),
+    return h('button', { type: 'button', class: `tier${k === selected ? ' on' : ''}`, 'aria-pressed': k === selected, onClick: () => pick(k) },
+      art(p.settings),
       h('div', { class: 'tier-text' }, h('b', null, p.label), h('small', null, p.blurb)));
-    el.querySelector('.tier-art')!.innerHTML = preview(p.settings);
-    return el;
   }
 
   function step1() {
@@ -53,7 +58,7 @@ export function renderSetup(container: HTMLElement, onCreate: (settings: RoomSet
       h('h1', { class: 'setup-title' }, 'How tricky?'),
       h('div', { class: 'tiers' }, (Object.keys(PRESETS) as PresetKey[]).map((k) => card(k, selected))),
       toggle,
-      customizing ? h('div', { class: 'card custom' }, settingsForm({ ...DEFAULT_SETTINGS, ...shape, rounds }, true, (patch) => { const { rounds: _r, ...rest } = patch; shape = { ...shape, ...rest }; draw(); }, false)) : null,
+      customizing ? h('div', { class: 'card custom' }, art(shape, 'custom-art'), settingsForm({ ...DEFAULT_SETTINGS, ...shape, rounds }, true, (patch) => { const { rounds: _r, ...rest } = patch; shape = { ...shape, ...rest }; draw(); }, false)) : null,
       h('div', { class: 'sticky-cta' }, h('button', { class: 'btn primary big', onClick: () => { step = 2; draw(); } }, 'Next')),
     ];
   }
@@ -68,7 +73,8 @@ export function renderSetup(container: HTMLElement, onCreate: (settings: RoomSet
   }
 
   function draw() {
-    const fresh = body.childElementCount === 0 || body.dataset.step !== String(step);
+    // the screen itself slides in on arrival; the card only animates on a step change
+    const fresh = body.dataset.step !== undefined && body.dataset.step !== String(step);
     body.dataset.step = String(step);
     body.replaceChildren(header(), h('div', { class: `setup-card${fresh ? ' enter' : ''}` }, step === 1 ? step1() : step2()));
   }
