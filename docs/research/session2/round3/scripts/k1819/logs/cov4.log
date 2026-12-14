@@ -1,0 +1,25 @@
+TOTAL 116163720 [ 8329524, 60000480, 47833716 ]
+W0: area 45, nodes 4478991, tilings 166709, combos 157753, cum covered 157753, 9939 ms
+W1: area 45, nodes 77636488, tilings 769418, combos 705950, cum covered 861726, 196736 ms
+W2: area 45, nodes 26344743, tilings 1444799, combos 1248984, cum covered 2095657, 48256 ms
+W3: area 45, nodes 158548913, tilings 5906410, combos 4681803, cum covered 6558117, 336950 ms
+W4: area 45, nodes 46208600, tilings 1737442, combos 1549043, cum covered 7915130, 72522 ms
+W5: area 45, nodes 23866103, tilings 176622, combos 165214, cum covered 8058598, 36651 ms
+W6: area 45, nodes 5902664, tilings 579335, combos 502970, cum covered 8483825, 7147 ms
+W7: area 45, nodes 11108801, tilings 820350, combos 720823, cum covered 9054925, 14395 ms
+W8: area 45, nodes 33678301, tilings 813142, combos 723437, cum covered 9651515, 66986 ms
+W9: area 45, nodes 4550428, tilings 161039, combos 144041, cum covered 9768850, 9386 ms
+W10: area 45, nodes 62748004, tilings 192904, combos 176303, cum covered 9909646, 131073 ms
+W11: area 45, nodes 70018824, tilings 1864397, combos 1544202, cum covered 11156442, 103141 ms
+W12: area 45, nodes 24577192, tilings 587559, combos 535883, cum covered 11573042, 36350 ms
+W13: area 45, nodes 34958008, tilings 2114060, combos 1788135, cum covered 12918620, 56409 ms
+W14: area 45, nodes 20122127, tilings 231150, combos 214204, cum covered 13100295, 40566 ms
+W15: area 45, nodes 57449547, tilings 1342062, combos 1137325, cum covered 13893440, 110983 ms
+W16: area 45, nodes 23347916, tilings 220849, combos 206552, cum covered 14051751, 51959 ms
+W17: area 45, nodes 2682978, tilings 78502, combos 74921, cum covered 14107171, 4015 ms
+W18: area 45, nodes 69833971, tilings 616666, combos 568961, cum covered 14544897, 125093 ms
+W19: area 45, nodes 4920704, tilings 663304, combos 565584, cum covered 14905072, 6583 ms
+W20: area 45, nodes 7982512, tilings 521646, combos 478317, cum covered 15232264, 12592 ms
+W21: area 45, nodes 9931972, tilings 676502, combos 622467, cum covered 15700740, 16613 ms
+W22: area 45, nodes 17304906, tilings 498899, combos 454644, cum covered 16012340, 30915 ms
+W 23, total nodes 798202693, covered 16012340 of 116163720

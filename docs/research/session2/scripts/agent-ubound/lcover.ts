@@ -1,0 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { makeBoard, type Cell } from '/Users/tannerbrobers/dev/trihex/src/core/geometry.ts';
+import { placements } from '/Users/tannerbrobers/dev/trihex/src/core/pieces.ts';
+import { ROT, orients, rigidity } from './lib.ts';
+const row = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+const ps: Cell[][] = row.pieces.map((k: string) => k.split(';').map((p) => { const [x, y] = p.split(',').map(Number); return { x, y }; }));
+const B = makeBoard(4); const N = new Array(96).fill(0);
+for (const p of ps) for (const q of placements(B, p, ROT)) for (const c of q.cells) N[c]++;
+console.log('sizes', ps.map((p) => p.length).join(','), 'orients', ps.map((p) => orients(p).length).join(','));
+console.log('min over cells of covering placements', Math.min(...N), 'max', Math.max(...N));

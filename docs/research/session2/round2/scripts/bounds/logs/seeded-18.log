@@ -1,0 +1,13 @@
+{"seed":18000,"k":18,"set":"9.42b 4.1a 7.13a 9.59b 3.0 8.13b 6.8 6.0b 5.2b 4.1b 5.0a 5.2a 4.2 5.3 2.0 5.0b 4.0 5.1","verdict":"INVALID","raw":1,"bad":"4-swap [9.42b 5.0a 4.2 5.0b]","badAt":1,"nodes":240}
+seed 18001: no clean tiling in 30 s
+{"seed":18002,"k":18,"set":"9.128a 8.53a 9.138a 3.0 7.13a 6.2 6.9a 2.0 5.0b 4.1a 5.3 4.1b 4.0 5.1 5.2b 4.2 5.0a 5.2a","verdict":"INVALID","raw":1,"bad":"4-swap [9.128a 8.53a 3.0 5.3]","badAt":1,"nodes":349}
+{"seed":18003,"k":18,"set":"8.25b 3.0 8.57b 9.96b 7.0 2.0 7.6b 6.8 4.1a 5.3 4.0 5.0a 5.0b 4.2 5.2a 5.1 5.2b 4.1b","verdict":"INVALID","raw":1,"bad":"4-swap [8.25b 3.0 8.57b 2.0]","badAt":1,"nodes":96}
+{"seed":18004,"k":18,"set":"9.91a 7.5b 7.17a 8.28a 8.58a 6.1a 4.2 5.2a 5.0a 5.3 3.0 2.0 4.1b 4.0 4.1a 5.0b 5.2b 5.1","verdict":"INVALID","raw":1,"bad":"3-swap [9.91a 7.5b 7.17a]","badAt":1,"nodes":135}
+{"seed":18005,"k":18,"set":"8.52a 8.45a 8.52b 9.149b 6.4a 3.0 6.6b 2.0 5.2b 5.0a 5.1 5.3 5.0b 4.0 5.2a 4.1a 4.2 4.1b","verdict":"INVALID","raw":1,"bad":"4-swap [8.52a 8.45a 8.52b 6.4a]","badAt":1,"nodes":54}
+{"seed":18006,"k":18,"set":"9.96b 9.121b 4.1b 7.10b 8.57b 6.1a 2.0 3.0 6.7b 4.2 5.2a 5.2b 5.1 5.3 5.0b 4.0 5.0a 4.1a","verdict":"INVALID","raw":1,"bad":"4-swap [9.96b 9.121b 4.1b 5.0b]","badAt":1,"nodes":49}
+{"seed":18007,"k":18,"set":"9.140a 9.141b 8.56a 7.18 2.0 5.3 5.2b 6.8 5.2a 4.2 5.0a 5.0b 4.1b 6.2 5.1 4.1a 4.0 3.0","verdict":"INVALID","raw":1,"bad":"4-swap [9.140a 9.141b 5.1 4.1a]","badAt":1,"nodes":557}
+{"seed":18008,"k":18,"set":"9.156a 9.120b 2.0 9.119b 4.1a 6.1b 5.2b 6.10a 4.1b 5.2a 6.5 4.0 5.0b 5.3 4.2 5.0a 3.0 5.1","verdict":"INVALID","raw":1,"bad":"4-swap [9.156a 9.120b 6.1b 3.0]","badAt":1,"nodes":75}
+{"seed":18009,"k":18,"set":"7.4b 7.21a 2.0 8.45a 8.25a 6.0b 8.13a 4.1b 3.0 5.2b 4.1a 5.2a 4.0 6.7b 5.1 5.3 5.0b 4.2","verdict":"INVALID","raw":1,"bad":"4-swap [7.4b 8.13a 4.1b 4.1a]","badAt":1,"nodes":51}
+{"seed":18010,"k":18,"set":"9.136b 9.85a 9.44b 3.0 6.1a 6.9b 4.1b 6.8 5.2a 5.0a 4.1a 4.2 5.2b 2.0 4.0 5.0b 5.3 5.1","verdict":"INVALID","raw":1,"bad":"4-swap [9.136b 5.0a 4.0 5.1]","badAt":1,"nodes":201}
+seed 18011: no clean tiling in 30 s
+TALLY 18 {"INVALID":10,"noclean":2}

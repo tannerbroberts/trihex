@@ -50,6 +50,50 @@ Found patterns are deduplicated across the board's 12 symmetries. A rotated or m
 
 If a phone reloads or loses its connection, it gets its seat and its placed pieces back. If the host is offline for 20 seconds, another connected player becomes host.
 
+## A special set: 16 pieces, 16 solutions
+
+A piece set with several solutions usually gets them cheaply: a few pieces swap places, or a symmetric block turns in place. This set has no such shortcuts. Its 16 distinct pieces tile the side-4 hexagon (96 triangles) in exactly **16 essentially different ways**. That count uses rotation only, with no flips. Every one of the 16 is a genuinely different puzzle answer.
+
+![All 16 solutions of the 16-piece set](docs/research/img/k16-u16-solutions.svg)
+
+### The restrictions
+
+The set was found under these rules. Each one removes a kind of cheap multiplicity:
+
+1. **Board:** the side-4 hexagon, 96 triangles.
+2. **One-sided pieces, all different.** Each piece is an edge-connected polyiamond of at least 2 triangles. A rotated copy counts as the same shape, so no shape appears twice. A mirror image counts as a different shape, so a piece and its mirror may both be in the set.
+3. **Pieces never flip.** They only rotate, both in play and when counting solutions.
+4. **No small swaps (minimum distance 5).** Take any two solutions that share at least one placed piece. They must differ in 5 or more pieces. So no group of 4 or fewer pieces can be lifted out of a solution and put back a different way.
+5. **No symmetric sub-regions.** No solution may contain an edge-connected union of 2 to 15 of its pieces whose outline has any rotational symmetry, 180° included. This rules out sub-hexagons, sub-triangles and "ninja star" regions, which could be turned in place to make a new solution.
+6. **Counting.** Solutions are counted up to the board symmetries that map the set to itself. This set is not closed under mirroring, so that means the 6 rotations. It has 96 raw tilings in 16 orbits of 6.
+
+It is the first, and so far the only, set with 16 pieces known to satisfy all six rules. Searches found no valid set with 17 pieces. The research scores a set as pieces × solutions, and on that measure it gets 256. That is below the record of 375, held by a 15-piece set with 25 solutions, but no other known set packs this many distinct pieces into a puzzle with this many genuinely different answers.
+
+### The pieces
+
+The sizes are 3, 4, 4, 4, 5, 5, 6, 6, 6, 7, 7, 7, 7, 7, 8 and 10 triangles. Here is one solution, one letter per piece:
+
+```
+...HHEEPPPPO...
+..HHHEEFFFOOO..
+.KHKHHEFFFLLLL.
+KKKKDGGGGLLLNBB
+KDDDDGGIJJNNNBB
+.DMMIIIIJJNNNB.
+..MMMCIIJJJAA..
+...MMCCCJJJA...
+```
+
+### How it was verified and found
+
+- **Verified** by two independent checkers that share no search code. Each enumerates every raw solution. They agree on 96 raw solutions, 16 orbits and a minimum distance of 6 (one better than the rule requires). They find zero symmetric sub-regions.
+- **Found** by a local search. It started from the most rigid set known, which has 15 pieces, 2 solutions and a minimum distance of 14. It split one piece to reach 16 pieces, then reshaped piece boundaries until every violation was gone. The valid set appeared after 123 moves.
+
+More:
+- The full write-up: [`docs/research/session2/round3/k16-17.md`](docs/research/session2/round3/k16-17.md).
+- The set as cell coordinates: [`k16-u16-256.json`](docs/research/session2/round3/scripts/k1617/sets/k16-u16-256.json).
+- 3D-printable pieces, a tray and a printable sheet of the solutions: [`print/k16-u16/`](print/k16-u16/).
+
 ## Running it
 
 Requires Node 24+.
@@ -84,6 +128,7 @@ npx tsc --noEmit -p .  # type-check
 | `src/client/` | Vanilla TypeScript UI: home page, creative studio, phone play screens |
 | `tests/` | Vitest suites |
 | `docs/superpowers/` | The original design spec and implementation plan |
+| `research/`, `docs/research/` | Research on unambiguous piece sets: exact census, proof-logged ratchet, heuristic hunt, and the write-up in [`docs/research/findings.md`](docs/research/findings.md) |
 
 ### Geometry
 

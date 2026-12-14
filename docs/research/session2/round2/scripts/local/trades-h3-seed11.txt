@@ -1,0 +1,19 @@
+H_3, seed 11, 120.217s: 60912 solutions, 4956 with a trade swap, 600 whose only swaps are trades (60 sets)
+sets with solutions 253, R-dist-invalid 155, of which a connected-only checker would call VALID: 0
+minimal trade swaps by type (counted per lifted set): {
+  'T3 trade: X = Y+Z, {X} <-> {Y,Z}': 2112,
+  'D12b: {X,Y}->{Z}, {Z,W}->{X,Y,W}': 642,
+  'D12a: {X}->{Y,Z}, {Y,Z,W}->{X,W}': 762,
+  'X22: {X,Y}->{X,Z}, {Z,W}->{Y,W}': 960,
+  'E22: {X,Y}<->{Z,W}': 1176
+}
+  T3 trade: X = Y+Z, {X} <-> {Y,Z}
+    H_3 pieces 5.2a 5.2b 5.0a 6.5 7.3b 6.6a 2.0 7.2 7.17b 4.1b; Q1={5.0a,2.0} Q2={7.2} refill puts {7.2} in Q1's hole
+  D12b: {X,Y}->{Z}, {Z,W}->{X,Y,W}
+    H_3 pieces 5.2a 5.2b 5.0a 6.5 7.3b 6.6a 2.0 7.2 7.17b 4.1b; Q1={5.0a,2.0} Q2={7.2,4.1b} refill puts {7.2} in Q1's hole
+  D12a: {X}->{Y,Z}, {Y,Z,W}->{X,W}
+    H_3 pieces 5.2a 5.2b 5.0a 6.5 7.3b 6.6a 2.0 7.2 7.17b 4.1b; Q1={7.2} Q2={5.2a,2.0,4.1b} refill puts {5.2a,2.0} in Q1's hole
+  X22: {X,Y}->{X,Z}, {Z,W}->{Y,W}
+    H_3 pieces 5.2a 5.2b 5.0a 6.5 7.3b 6.6a 2.0 7.2 7.17b 4.1b; Q1={5.2a,2.0} Q2={5.2b,7.2} refill puts {5.2b,2.0} in Q1's hole
+  E22: {X,Y}<->{Z,W}
+    H_3 pieces 4.0 7.17b 5.3 6.10b 2.0 7.19a 6.11 4.1a 6.9a 3.0 4.2; Q1={5.3,3.0} Q2={2.0,6.11} refill puts {2.0,6.11} in Q1's hole

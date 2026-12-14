@@ -1,0 +1,15 @@
+TOTAL 116163720 [ 8329524, 60000480, 47833716 ]
+W0: area 45, nodes 33327731, tilings 2322323, combos 2040738, cum covered 2040738, 78646 ms
+W1: area 45, nodes 140229217, tilings 2069947, combos 1783087, cum covered 3733663, 326486 ms
+W2: area 45, nodes 3856156, tilings 151971, combos 141435, cum covered 3865318, 8208 ms
+W3: area 45, nodes 165151819, tilings 642726, combos 566570, cum covered 4383126, 358838 ms
+W4: area 45, nodes 256287159, tilings 6520973, combos 4699696, cum covered 8618407, 378605 ms
+W5: area 45, nodes 597939, tilings 30093, combos 29379, cum covered 8641377, 1043 ms
+W6: area 45, nodes 32708914, tilings 674545, combos 616104, cum covered 9147127, 47365 ms
+W7: area 45, nodes 47330089, tilings 1756372, combos 1496162, cum covered 10319316, 78597 ms
+W8: area 45, nodes 9685677, tilings 171054, combos 153571, cum covered 10453580, 19093 ms
+W9: area 45, nodes 45276097, tilings 533196, combos 467039, cum covered 10798491, 96176 ms
+W10: area 45, nodes 22803569, tilings 650399, combos 596533, cum covered 11250179, 49220 ms
+W11: area 45, nodes 17272123, tilings 492190, combos 446280, cum covered 11609423, 23263 ms
+W12: area 45, nodes 126652756, tilings 319571, combos 298438, cum covered 11839581, 228009 ms
+W 13, total nodes 901179246, covered 11839581 of 116163720

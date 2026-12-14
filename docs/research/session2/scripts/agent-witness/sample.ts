@@ -1,0 +1,20 @@
+import { oneSided, interlocked } from './lib.ts';
+import { interlocked2 } from './fast.ts';
+import { readFileSync } from 'fs';
+const D = '/private/tmp/claude-502/s/470044367580/scratchpad/agent-witness';
+const N = Number(process.argv[2] ?? 7), M = Number(process.argv[3] ?? 100), check = process.argv[4] === 'check';
+const S = oneSided(N);
+const forb = new Set<string>(JSON.parse(readFileSync(`${D}/pairs-${N}.json`, 'utf8')).forb.map((p: number[]) => p.join(',')));
+const fp = (i: number, j: number) => forb.has(`${Math.min(i, j)},${Math.max(i, j)}`);
+const cand: number[][] = [];
+for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) if (!fp(i, j)) for (let k = j + 1; k < S.length; k++) if (!fp(i, k) && !fp(j, k)) cand.push([i, j, k]);
+let seed = 12345; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+const pick = check ? cand : Array.from({ length: M }, () => cand[Math.floor(rnd() * cand.length)]);
+let t0 = Date.now(), nodes = 0, hits = 0, mism = 0, maxn = 0; const perSize: Record<string, [number, number]> = {};
+for (const tr of pick) { const ps = tr.map((i) => S[i]).sort((a, b) => b.size - a.size);
+  const st = { nodes: 0 }; const a = Date.now(); const w = interlocked2(ps, st); nodes += st.nodes; maxn = Math.max(maxn, st.nodes); if (w) hits++;
+  const key = ps.map((p) => p.size).join(''); const e = perSize[key] ?? [0, 0]; e[0]++; e[1] += Date.now() - a; perSize[key] = e;
+  if (check) { const w1 = interlocked(ps); if (!!w1 !== !!w) mism++; } }
+const ms = Date.now() - t0;
+console.log(`N=${N} candidates ${cand.length}; sampled ${pick.length}; forbidden ${hits}; nodes ${nodes} (max ${maxn}); ${ms} ms => ${(ms / pick.length).toFixed(1)} ms/triple; est total ${(ms / pick.length * cand.length / 1000).toFixed(0)} s; mismatches vs v1 ${check ? mism : 'n/a'}`);
+console.log('ms by sizes (count,total ms):', JSON.stringify(perSize));

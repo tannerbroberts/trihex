@@ -1,0 +1,19 @@
+{
+  "type": "machine", "from": "User", "name": "Ender-3 S1 (trihex)", "inherits": "",
+  "printer_technology": "FFF", "gcode_flavor": "marlin2",
+  "printable_area": ["0x0", "220x0", "220x220", "0x220"], "printable_height": "270",
+  "nozzle_diameter": ["0.4"], "printer_variant": "0.4",
+  "retraction_length": ["0.8"], "retraction_speed": ["40"], "deretraction_speed": ["40"],
+  "z_hop": ["0.2"], "retract_when_changing_layer": ["1"], "wipe": ["0"],
+  "machine_max_acceleration_x": ["500"], "machine_max_acceleration_y": ["500"],
+  "machine_max_acceleration_e": ["5000"], "machine_max_acceleration_z": ["100"],
+  "machine_max_acceleration_extruding": ["500"], "machine_max_acceleration_retracting": ["1000"],
+  "machine_max_speed_x": ["500"], "machine_max_speed_y": ["500"], "machine_max_speed_z": ["10"], "machine_max_speed_e": ["60"],
+  "machine_max_jerk_x": ["8"], "machine_max_jerk_y": ["8"], "machine_max_jerk_z": ["0.4"], "machine_max_jerk_e": ["5"],
+  "emit_machine_limits_to_gcode": "1",
+  "machine_start_gcode": "; Ender-3 S1 start\nM140 S[bed_temperature_initial_layer_single]\nM104 S150\nG90\nM83\nG28 ; home all\nM190 S[bed_temperature_initial_layer_single]\nG29 ; probe a fresh bed mesh with the CR Touch (bed hot, nozzle warm, no ooze)\nM420 S1 ; turn mesh compensation on\nM109 S[nozzle_temperature_initial_layer]\nG1 Z2.0 F3000\nG1 X5 Y20 Z0.3 F5000\nG1 X5 Y200 Z0.3 F1500 E15 ; prime line\nG1 X5.4 Y200 Z0.3 F5000\nG1 X5.4 Y20 Z0.3 F1500 E15\nG92 E0\nG1 Z2.0 F3000\n",
+  "machine_end_gcode": "G91\nG1 E-2 F2700\nG1 E-2 Z0.2 F2400\nG1 X5 Y5 F3000\nG1 Z10\nG90\nG1 X0 Y220 F3000 ; present bed\nM106 S0\nM104 S0\nM140 S0\nM84 X Y E\n",
+  "before_layer_change_gcode": ";BEFORE_LAYER_CHANGE\nG92 E0\n",
+  "layer_change_gcode": ";AFTER_LAYER_CHANGE\n",
+  "use_relative_e_distances": "1"
+}

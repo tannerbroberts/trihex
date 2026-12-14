@@ -1,0 +1,11 @@
+{"seed":15000,"k":15,"set":"9.40b 6.5 9.97a 8.40a 9.142b 7.18 6.6b 8.57b 8.23a 2.0 5.0a 6.1b 5.1 3.0 5.3","verdict":"INVALID","raw":1,"bad":"4-swap [9.40b 6.5 8.40a 2.0]","badAt":1,"nodes":1051}
+seed 15001: no clean tiling in 30 s
+seed 15002: no clean tiling in 30 s
+{"seed":15003,"k":15,"set":"8.36a 9.141b 9.120a 9.35b 8.51b 7.1a 7.1b 4.1b 9.128b 7.5b 5.0b 2.0 4.2 5.2a 3.0","verdict":"INVALID","raw":2,"bad":"4-swap [2.0 4.2 5.2a 3.0]","badAt":2,"nodes":1485}
+{"seed":15004,"k":15,"set":"9.144a 8.5b 9.90a 9.96b 9.86b 4.1b 2.0 7.14a 9.27b 6.4b 3.0 5.2b 4.1a 6.8 6.11","verdict":"INVALID","raw":1,"bad":"4-swap [9.144a 8.5b 9.96b 2.0]","badAt":1,"nodes":88501}
+seed 15005: no clean tiling in 30 s
+{"seed":15006,"k":15,"set":"9.63b 8.4 9.155a 9.141b 7.10b 9.82a 9.136b 5.1 8.53b 4.1a 4.1b 5.2a 5.3 2.0 3.0","verdict":"INVALID","raw":1,"bad":"4-swap [5.1 4.1a 4.1b 2.0]","badAt":1,"nodes":319}
+{"seed":15007,"k":15,"set":"9.53a 8.53a 5.1 7.11b 9.129a 9.124a 9.148 8.39a 2.0 3.0 9.55a 5.0b 4.1a 4.1b 5.0a","verdict":"INVALID","raw":1,"bad":"4-swap [9.53a 8.53a 7.11b 3.0]","badAt":1,"nodes":1094}
+seed 15008: no clean tiling in 30 s
+seed 15009: no clean tiling in 30 s
+{"seed":15010,"k":15,"set":"9.144a 9.25a 9.139a 6.10a 9.132a 7.17b 6.5 8.51a 3.0 8.39a 4.2 4.0 6.7a 2.0 6.6b","verdict":"INVALID","raw":2,"bad":"4-swap [9.144a 9.25a 4.2 2.0]","badAt":2,"nodes":9915}

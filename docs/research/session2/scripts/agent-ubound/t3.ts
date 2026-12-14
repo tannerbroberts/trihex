@@ -1,0 +1,11 @@
+import { partFlips } from './partflips.ts';
+import { H2, ringThird, sector } from './regions.ts';
+const which = process.argv[2], lo = Number(process.argv[3] ?? 2), hi = Number(process.argv[4] ?? 8), m = Number(process.argv[5] ?? 4);
+const R = which === 'H2' ? H2 : which === 'Q' ? ringThird(0, Number(process.argv[6] ?? 0)) : sector(0);
+const t0 = Date.now();
+const { flips, partitions } = partFlips(R, m, lo, hi);
+const good = flips.filter((f) => f.disjoint);
+console.log(which, 'cells', R.length, 'partitions', partitions, 'multi-tiling multisets', flips.length, 'all-disjoint', good.length, 'ms', Date.now() - t0);
+const hist: Record<number, number> = {}; for (const f of good) hist[f.tilings.length] = (hist[f.tilings.length] ?? 0) + 1;
+console.log('disjoint flips by #tilings', hist);
+for (const f of good.sort((a, b) => b.tilings.length - a.tilings.length).slice(0, 5)) console.log(f.tilings.length, f.sizes.join('+'));

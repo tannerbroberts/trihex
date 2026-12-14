@@ -1,0 +1,10 @@
+import { oneSided } from './lib.ts';
+import { art } from './rows.ts';
+import { readFileSync } from 'fs';
+const D = '/private/tmp/claude-502/s/470044367580/scratchpad/agent-witness';
+const S = oneSided(7);
+const forb = new Set<string>(JSON.parse(readFileSync(`${D}/pairs-7.json`, 'utf8')).forb.map((p: number[]) => p.join(',')));
+const fp = (i: number, j: number) => forb.has(`${Math.min(i, j)},${Math.max(i, j)}`);
+for (const p of S) if (p.mirror > p.id && fp(p.id, p.mirror)) console.log('forbidden mirror pair', p.name, S[p.mirror].name, '\n' + art(p.cells));
+for (const q of S) if (q.size === 7 && fp(0, q.id)) console.log('lozenge-forbidden heptiamond', q.name, 'imb', q.imb, '\n' + art(q.cells));
+console.log('imb distribution by size', JSON.stringify([2,3,4,5,6,7].map(s => S.filter(p=>p.size===s).map(p=>p.imb).join(''))));

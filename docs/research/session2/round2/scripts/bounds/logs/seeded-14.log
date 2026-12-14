@@ -1,0 +1,6 @@
+seed 14000: no clean tiling in 30 s
+seed 14001: no clean tiling in 30 s
+seed 14002: no clean tiling in 30 s
+seed 14003: no clean tiling in 30 s
+seed 14004: no clean tiling in 30 s
+{"seed":14005,"k":14,"set":"6.0a 4.1a 9.121a 9.36a 3.0 9.38b 2.0 9.59b 9.136b 7.22 9.26b 8.17a 7.19b 5.1","verdict":"VALID","raw":12,"bad":null,"badAt":-1,"nodes":2609826}
