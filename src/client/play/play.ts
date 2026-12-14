@@ -70,6 +70,7 @@ export function renderPlay(app: HTMLElement, code?: string) {
       else { pending = m; render(); }
       return;
     }
+    if (m.t === 'joinRequest') return; // screens arrive with the latecomer UI
     // room
     you = m.you;
     const prev = room;

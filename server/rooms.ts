@@ -20,10 +20,15 @@ interface Player {
   pid: string; name: string; ready: boolean; score: number; lastPoints: number;
   fill: FillPlacement[]; filled: number; finishedMs: number | null;
   sock: WebSocket | null;
+  /** admitted mid-game; sits out until the next round */
+  waiting: boolean;
 }
+
+interface Request { token: string; pid: string; name: string }
 
 class Room {
   players: Player[] = [];
+  pending: Request[] = [];
   phase: Phase = 'lobby';
   round = 0;
   current: Round | null = null;
@@ -40,9 +45,10 @@ class Room {
       code: this.code, seats: this.seats, settings: this.settings, phase: this.phase, round: this.round,
       now: Date.now(), roundStartedAt: this.roundStartedAt, cutoffAt: this.cutoffAt, nextAt: this.nextAt,
       holes: this.current ? this.current.fixed.filter((v) => v < 0).length : 0,
+      pending: this.pending.map((q) => ({ id: q.pid, name: q.name })),
       players: this.players.map((p) => ({
         id: p.pid, name: p.name, ready: p.ready, score: p.score, connected: !!p.sock, filled: p.filled,
-        finishedMs: p.finishedMs, lastPoints: p.lastPoints, isHost: p.id === this.hostId,
+        finishedMs: p.finishedMs, lastPoints: p.lastPoints, isHost: p.id === this.hostId, waiting: p.waiting,
       })),
     };
   }
@@ -57,6 +63,8 @@ export class Rooms {
   where = new Map<string, string>();
   names = new Map<string, string>();
   socks = new Map<string, WebSocket>();
+  /** requester token → room code they're asking to join */
+  asking = new Map<string, string>();
   private limits: Limits;
   private creates: RateLimiter;
   private joins: RateLimiter;
@@ -75,7 +83,7 @@ export class Rooms {
   }
 
   private puzzleFor(room: Room, p: Player) {
-    if (!room.current) return;
+    if (!room.current || p.waiting) return;
     const { solution, ...pub } = room.current;
     this.send(p.sock, { t: 'puzzle', puzzle: { ...pub, round: room.round }, fill: p.fill });
   }
@@ -100,7 +108,25 @@ export class Rooms {
       if (room.hostId === token && room.hostTimer) { clearTimeout(room.hostTimer); room.hostTimer = null; }
       this.broadcast(room);
       if (room.phase === 'playing') this.puzzleFor(room, p);
-    } else this.send(ws, { t: 'room', room: null, you: '' });
+    } else {
+      this.send(ws, { t: 'room', room: null, you: '' });
+      const asked = this.rooms.get(this.asking.get(token) ?? '');
+      if (asked) this.sendAsking(asked, token);
+    }
+  }
+
+  private sendAsking(r: Room, token: string, state: 'asking' | 'declined' = 'asking') {
+    const host = r.players.find((x) => x.id === r.hostId)?.name ?? '';
+    this.send(this.socks.get(token), { t: 'joinRequest', state, code: r.code, host });
+  }
+
+  /** drop a token's request, wherever it is */
+  private unask(token: string) {
+    const r = this.rooms.get(this.asking.get(token) ?? '');
+    this.asking.delete(token);
+    if (!r) return false;
+    r.pending = r.pending.filter((q) => q.token !== token);
+    return true;
   }
 
   disconnect(token: string, ws: WebSocket) {
@@ -136,6 +162,7 @@ export class Rooms {
   private destroy(r: Room) {
     for (const t of [r.timer, r.hostTimer, r.gcTimer]) if (t) clearTimeout(t);
     for (const p of r.players) if (this.where.get(p.id) === r.code) this.where.delete(p.id);
+    for (const q of r.pending) if (this.asking.get(q.token) === r.code) this.asking.delete(q.token);
     this.rooms.delete(r.code);
   }
 
@@ -149,7 +176,10 @@ export class Rooms {
     switch (m.t) {
       case 'hello': {
         this.names.set(token, String(m.name || 'Player').slice(0, 20));
+        const q = this.rooms.get(this.asking.get(token) ?? '')?.pending.find((x) => x.token === token);
+        if (q) q.name = this.names.get(token)!;
         if (me) { me.name = this.names.get(token)!; this.broadcast(room!); }
+        else if (q) this.broadcast(this.rooms.get(this.asking.get(token)!)!);
         return;
       }
       case 'create': {
@@ -157,7 +187,7 @@ export class Rooms {
         if (this.rooms.size >= this.limits.maxRooms && !(room && room.players.length === 1)) return err('All tables are busy right now. Try again soon.', 'busy');
         if (room) this.leave(token);
         const code = this.newCode();
-        const r = new Room(code, token, sanitizeSettings({ ...DEFAULT_SETTINGS, ...m.settings }), clampSeats(m.seats));
+        const r = new Room(code, token, sanitizeSettings({ ...DEFAULT_SETTINGS, ...m.settings }), clampSeats(m.seats ?? 12));
         this.rooms.set(code, r);
         this.join(r, token);
         return;
@@ -167,13 +197,24 @@ export class Rooms {
         const r = this.rooms.get(String(m.code).toUpperCase());
         if (!r) return err('Room not found', 'not_found');
         if (r.players.some((p) => p.id === token)) return this.connect(token, ws!);
+        if (r.phase !== 'lobby') {
+          if (this.asking.get(token) !== r.code) { const old = this.rooms.get(this.asking.get(token) ?? ''); this.unask(token); if (old) this.broadcast(old); this.asking.set(token, r.code); r.pending.push({ token, pid: randomUUID().slice(0, 8), name: this.names.get(token) ?? 'Player' }); }
+          this.sendAsking(r, token);
+          this.broadcast(r);
+          return;
+        }
         if (r.players.length >= r.seats) return err('Room is full', 'full');
-        if (r.phase !== 'lobby') return err('Game already in progress');
+        this.unask(token);
         if (room && room !== r) this.leave(token);
         this.join(r, token);
         return;
       }
-      case 'leave': return this.leave(token);
+      case 'leave': return this.unask(token), this.leave(token);
+      case 'cancelJoin': {
+        const asked = this.rooms.get(this.asking.get(token) ?? '');
+        if (this.unask(token) && asked) this.broadcast(asked);
+        return;
+      }
       case 'kick': {
         // host kicks anyone in their room; anyone may remove an offline player
         const target = room?.players.find((p) => p.pid === m.id);
@@ -186,6 +227,17 @@ export class Rooms {
     if (!room || !me) return err('Not in a room');
 
     switch (m.t) {
+      case 'admit': {
+        if (!isHost) return;
+        const q = room.pending.find((x) => x.pid === m.id);
+        if (!q) return;
+        if (!m.accept) { this.sendAsking(room, q.token, 'declined'); this.unask(q.token); return this.broadcast(room); }
+        if (room.players.length >= room.seats) return err('Table is full', 'full');
+        this.unask(q.token);
+        if (this.where.get(q.token) !== room.code) this.leave(q.token);
+        this.join(room, q.token, true, q.pid);
+        return;
+      }
       case 'settings':
         if (!isHost || room.phase !== 'lobby') return;
         room.settings = sanitizeSettings({ ...room.settings, ...m.settings });
@@ -209,8 +261,8 @@ export class Rooms {
     }
   }
 
-  private join(r: Room, token: string) {
-    r.players.push({ id: token, pid: randomUUID().slice(0, 8), name: this.names.get(token) ?? 'Player', ready: false, score: 0, lastPoints: 0, fill: [], filled: 0, finishedMs: null, sock: this.socks.get(token) ?? null });
+  private join(r: Room, token: string, waiting = false, pid = randomUUID().slice(0, 8)) {
+    r.players.push({ id: token, pid, waiting, name: this.names.get(token) ?? 'Player', ready: false, score: 0, lastPoints: 0, fill: [], filled: 0, finishedMs: null, sock: this.socks.get(token) ?? null });
     this.where.set(token, r.code);
     this.broadcast(r);
   }
@@ -231,7 +283,13 @@ export class Rooms {
   private reset(r: Room) {
     if (r.timer) clearTimeout(r.timer);
     r.phase = 'lobby'; r.round = 0; r.current = null; r.cutoffAt = r.nextAt = r.roundStartedAt = null;
-    r.players.forEach((p) => { p.ready = false; p.score = 0; p.lastPoints = 0; p.fill = []; p.filled = 0; p.finishedMs = null; });
+    r.players.forEach((p) => { p.ready = false; p.score = 0; p.lastPoints = 0; p.fill = []; p.filled = 0; p.finishedMs = null; p.waiting = false; });
+    while (r.pending.length && r.players.length < r.seats) {
+      const q = r.pending.shift()!;
+      this.asking.delete(q.token);
+      if (this.where.get(q.token) !== r.code) this.leave(q.token);
+      this.join(r, q.token, false, q.pid);
+    }
   }
 
   private startRound(r: Room) {
@@ -241,13 +299,13 @@ export class Rooms {
     r.phase = 'playing';
     r.roundStartedAt = Date.now();
     r.cutoffAt = r.nextAt = null;
-    r.players.forEach((p) => { p.fill = []; p.filled = 0; p.finishedMs = null; p.lastPoints = 0; p.ready = false; });
+    r.players.forEach((p) => { p.fill = []; p.filled = 0; p.finishedMs = null; p.lastPoints = 0; p.ready = false; p.waiting = false; });
     this.broadcast(r);
     r.players.forEach((p) => this.puzzleFor(r, p));
   }
 
   private fill(r: Room, p: Player, fill: FillPlacement[]) {
-    if (r.phase !== 'playing' || !r.current || p.finishedMs !== null || !Array.isArray(fill)) return;
+    if (r.phase !== 'playing' || !r.current || p.waiting || p.finishedMs !== null || !Array.isArray(fill)) return;
     const res = validFill(makeBoard(r.current.n), r.current, fill);
     if (!res.valid) { this.send(p.sock, { t: 'error', msg: `Invalid move (${res.reason})` }); this.puzzleFor(r, p); return; }
     p.fill = fill;
@@ -264,14 +322,15 @@ export class Rooms {
   }
 
   private maybeEndRound(r: Room) {
-    if (r.phase === 'playing' && r.players.every((p) => p.finishedMs !== null)) this.endRound(r);
+    if (r.phase === 'playing' && r.players.every((p) => p.waiting || p.finishedMs !== null)) this.endRound(r);
   }
 
   private endRound(r: Room) {
     if (r.phase !== 'playing') return;
     if (r.timer) clearTimeout(r.timer);
-    const pts = scoreRound(r.players.length, r.players.map((p) => p.finishedMs));
-    r.players.forEach((p, i) => { p.lastPoints = pts[i]; p.score += pts[i]; });
+    const active = r.players.filter((p) => !p.waiting);
+    const pts = scoreRound(active.length, active.map((p) => p.finishedMs));
+    active.forEach((p, i) => { p.lastPoints = pts[i]; p.score += pts[i]; });
     r.cutoffAt = null;
     if (r.round >= r.settings.rounds) {
       r.phase = 'final';

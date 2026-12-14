@@ -196,3 +196,180 @@ describe('reconnect', () => {
     expect(s.a.room!.players[0].connected).toBe(true);
   });
 });
+
+describe('latecomers', () => {
+  const lastJR = (s: Sock) => s.last('joinRequest');
+  function midGame() {
+    const t = twoPlayers();
+    t.conn('c');
+    t.rooms.handle(TOK.a, { t: 'ready', ready: true });
+    t.rooms.handle(TOK.b, { t: 'ready', ready: true });
+    expect(t.s.a.room!.phase).toBe('playing');
+    const solve = (k: keyof typeof TOK) => {
+      const round = (t.rooms.rooms.values().next().value as any).current;
+      const pz = t.s[k].last('puzzle')!.puzzle;
+      const fill = pz.tray.map((pc: any) => ({ piece: pc.id, cells: round.solution[pc.id] }));
+      t.rooms.handle(TOK[k], { t: 'fill', fill });
+    };
+    const ask = () => t.rooms.handle(TOK.c, { t: 'join', code: t.code });
+    const admit = (k: keyof typeof TOK, accept: boolean) => t.rooms.handle(TOK[k], { t: 'admit', id: t.s[k].room!.pending[0].id, accept });
+    return { ...t, solve, ask, admit };
+  }
+
+  it('join mid-game asks instead of erroring', () => {
+    const { s, ask, code } = midGame();
+    ask();
+    expect(lastJR(s.c)).toEqual({ t: 'joinRequest', state: 'asking', code, host: s.a.room!.players.find((p) => p.isHost)!.name });
+    expect(s.a.room!.pending).toHaveLength(1);
+    expect(s.a.room!.players).toHaveLength(2);
+    expect(JSON.stringify(s.a.msgs)).not.toContain(TOK.c);
+  });
+
+  it('asking twice keeps one request', () => {
+    const { s, ask } = midGame();
+    ask(); ask();
+    expect(s.a.room!.pending).toHaveLength(1);
+    expect(lastJR(s.c)!.state).toBe('asking');
+  });
+
+  it('host admits', () => {
+    const { s, ask, admit } = midGame();
+    ask(); admit('a', true);
+    expect(s.a.room!.players).toHaveLength(3);
+    expect(s.c.room!.players.find((p) => p.id === s.c.last('room')!.you)!.waiting).toBe(true);
+    expect(s.a.room!.pending).toHaveLength(0);
+  });
+
+  it('host declines', () => {
+    const { s, ask, admit } = midGame();
+    ask(); admit('a', false);
+    expect(lastJR(s.c)!.state).toBe('declined');
+    expect(s.a.room!.players).toHaveLength(2);
+    expect(s.a.room!.pending).toHaveLength(0);
+  });
+
+  it('non-host cannot admit', () => {
+    const { s, ask, rooms } = midGame();
+    ask();
+    rooms.handle(TOK.b, { t: 'admit', id: s.a.room!.pending[0].id, accept: true });
+    expect(s.a.room!.pending).toHaveLength(1);
+    expect(s.a.room!.players).toHaveLength(2);
+  });
+
+  it('cancelJoin withdraws', () => {
+    const { s, ask, rooms } = midGame();
+    ask();
+    rooms.handle(TOK.c, { t: 'cancelJoin' });
+    expect(s.a.room!.pending).toHaveLength(0);
+    expect(rooms.asking.size).toBe(0);
+  });
+
+  it('a seated player rejoining mid-game is not a request', () => {
+    const { s, rooms, code } = midGame();
+    rooms.handle(TOK.b, { t: 'join', code });
+    expect(s.a.room!.pending).toHaveLength(0);
+    expect(s.b.room!.players).toHaveLength(2);
+  });
+
+  it('asking another room replaces the old request', () => {
+    const { s, ask, rooms, conn } = midGame();
+    ask();
+    conn('d');
+    rooms.handle(TOK.d, { t: 'create', settings: {}, seats: 4 });
+    rooms.rooms.get(s.d.room!.code)!.phase = 'playing';
+    rooms.handle(TOK.c, { t: 'join', code: s.d.room!.code });
+    expect(s.a.room!.pending).toHaveLength(0);
+    expect(s.d.room!.pending).toHaveLength(1);
+    expect(rooms.asking.get(TOK.c)).toBe(s.d.room!.code);
+  });
+
+  it('admitting into a full table errors with full and keeps the request', () => {
+    const { s, ask, rooms, conn } = midGame();
+    rooms.handle(TOK.a, { t: 'seats', seats: 2 });
+    ask();
+    rooms.handle(TOK.a, { t: 'admit', id: s.a.room!.pending[0].id, accept: true });
+    expect(s.a.last('error')?.code).toBe('full');
+    expect(s.a.room!.pending).toHaveLength(1);
+  });
+
+  it('admitted latecomer sits out the current round', () => {
+    const { s, ask, admit, solve } = midGame();
+    ask(); admit('a', true);
+    const cPuzzles = () => s.c.msgs.filter((m) => m.t === 'puzzle').length;
+    expect(cPuzzles()).toBe(0);
+    solve('a'); solve('b');
+    expect(s.a.room!.phase).toBe('results');
+    const pts = s.a.room!.players.map((p) => p.lastPoints).sort();
+    expect(Math.max(...pts)).toBe(2);
+    expect(s.a.room!.players.find((p) => p.waiting)!.lastPoints).toBe(0);
+    expect(cPuzzles()).toBe(0);
+  });
+
+  it('a latecomer gets a puzzle when the next round starts', () => {
+    vi.useFakeTimers();
+    const { s, ask, admit, solve } = midGame();
+    ask(); admit('a', true);
+    solve('a'); solve('b');
+    vi.advanceTimersByTime(9_001);
+    expect(s.a.room!.phase).toBe('playing');
+    expect(s.c.room!.players.every((p) => !p.waiting)).toBe(true);
+    expect(s.c.msgs.filter((m) => m.t === 'puzzle')).toHaveLength(1);
+  });
+
+  it('requests survive host disconnect and follow the crown', () => {
+    vi.useFakeTimers();
+    const { s, ask, drop } = midGame();
+    ask(); drop('a');
+    vi.advanceTimersByTime(HOST_GRACE_MS + 1);
+    expect(s.b.room!.players.find((p) => p.isHost)!.id).toBe(s.b.last('room')!.you);
+    expect(s.b.room!.pending).toHaveLength(1);
+  });
+
+  it('the new host can admit', () => {
+    vi.useFakeTimers();
+    const { s, ask, drop, admit } = midGame();
+    ask(); drop('a');
+    vi.advanceTimersByTime(HOST_GRACE_MS + 1);
+    admit('b', true);
+    expect(s.b.room!.players).toHaveLength(3);
+    expect(s.b.last('error')).toBeUndefined();
+  });
+
+  it('requester reconnect restores asking state', () => {
+    const { s, ask, drop, conn } = midGame();
+    ask(); drop('c');
+    expect(s.a.room!.pending).toHaveLength(1);
+    const c2 = conn('c');
+    expect(lastJR(c2)!.state).toBe('asking');
+  });
+
+  it('back to lobby seats pending requesters', () => {
+    vi.useFakeTimers();
+    const { s, ask, solve, rooms } = midGame();
+    const rounds = s.a.room!.settings.rounds;
+    for (let i = 0; i < rounds; i++) { solve('a'); solve('b'); if (i < rounds - 1) vi.advanceTimersByTime(9_001); }
+    expect(s.a.room!.phase).toBe('final');
+    ask();
+    rooms.handle(TOK.a, { t: 'toLobby' });
+    expect(s.a.room!.players).toHaveLength(3);
+    expect(s.a.room!.players.every((p) => !p.waiting)).toBe(true);
+    expect(s.a.room!.pending).toHaveLength(0);
+    expect(rooms.asking.size).toBe(0);
+  });
+
+  it('deleting a room clears its requesters', () => {
+    vi.useFakeTimers();
+    const { ask, drop, rooms } = midGame();
+    ask(); drop('a'); drop('b');
+    vi.advanceTimersByTime(ROOM_TTL_MS + 1);
+    expect(rooms.rooms.size).toBe(0);
+    expect(rooms.asking.size).toBe(0);
+  });
+
+  it('create without seats gives 12', () => {
+    const { rooms, conn, s } = setup();
+    conn('a');
+    rooms.handle(TOK.a, { t: 'create', settings: {} });
+    expect(s.a.room!.seats).toBe(12);
+  });
+});
