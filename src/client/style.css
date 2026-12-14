@@ -245,3 +245,58 @@ svg.board { width: 100%; height: 100%; display: block; touch-action: none; user-
 .panel .row { flex-wrap: wrap; }
 .panel .row > .grow { min-width: 0; }
 .panel .row > .btn.grow { flex: 1 1 110px; }
+
+/* ---------- game night: welcome, home, setup ---------- */
+.welcome, .home { min-height: 100dvh; max-width: 420px; margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 14px; text-align: center; }
+.welcome { animation: rise .5s ease-out; }
+.welcome .logo { align-self: center; animation: spin 40s linear infinite; filter: drop-shadow(0 10px 40px rgba(124,156,255,.45)); }
+.welcome h1 { font-size: 32px; font-weight: 800; }
+.welcome p { margin: 0 0 4px; color: var(--muted); font-size: 18px; }
+.big-input { min-height: 52px; font-size: 18px; text-align: center; border-radius: 14px; }
+.code-input { text-transform: uppercase; letter-spacing: .2em; font-weight: 800; }
+.btn { min-height: 44px; }
+.btn.big { min-height: 52px; }
+.home { gap: 26px; padding-top: 32px; padding-bottom: 32px; }
+.home .hero { padding-top: 0; }
+.home .hero h1 { font-size: 56px; }
+.home .hero p { font-size: 18px; }
+.home-actions { display: flex; flex-direction: column; gap: 12px; }
+.studio-link { color: var(--muted); font-size: 15px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+.studio-link:hover { color: var(--text); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.setup-body { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+.setup-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.back, .back-spacer { width: 44px; min-height: 44px; font-size: 22px; }
+.dots { display: flex; gap: 8px; }
+.dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.18); transition: background .2s; }
+.dots i.on { background: var(--accent); }
+.setup-card { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+.setup-card.enter { animation: rise .3s ease-out; }
+.setup-title { font-size: 28px; font-weight: 800; text-align: center; }
+.tiers { display: flex; flex-direction: column; gap: 10px; }
+.tier { appearance: none; display: flex; align-items: center; gap: 14px; text-align: left; width: 100%; min-height: 88px; padding: 10px 14px; border-radius: var(--radius); background: var(--surface); border: 2px solid var(--line); cursor: pointer; transition: border-color .15s, background .15s, transform .08s; }
+.tier:active { transform: scale(.98); }
+.tier.on { border-color: var(--accent); background: rgba(124,156,255,.14); }
+.tier-art { width: 72px; flex: none; }
+.tier-art svg { width: 100%; height: auto; display: block; }
+.tier-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tier-text b { font-size: 20px; }
+.tier-text small { color: var(--muted); font-size: 14px; }
+.quiet-link { appearance: none; background: none; border: 0; color: var(--muted); font-size: 15px; min-height: 44px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; align-self: center; }
+.custom { padding: 14px; }
+.rounds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; }
+.round-btn { appearance: none; min-height: 96px; font-size: 40px; font-weight: 800; border-radius: var(--radius); background: var(--surface); border: 2px solid var(--line); cursor: pointer; transition: border-color .15s, background .15s, transform .08s; }
+.round-btn:active { transform: scale(.97); }
+.round-btn.on { border-color: var(--accent); background: rgba(124,156,255,.18); }
+.setup-body .sticky-cta { margin-top: auto; }
+@media (max-width: 360px) {
+  .tier { gap: 10px; padding: 8px 10px; }
+  .tier-art { width: 60px; }
+  .home .hero h1 { font-size: 46px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome, .setup-card.enter { animation: none; }
+  .welcome .logo, .hero .logo { animation: none; }
+  .btn, .tier, .round-btn, .dots i { transition: none; }
+}

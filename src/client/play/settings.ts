@@ -23,7 +23,7 @@ function row(label: string, hint: string, control: Node) {
 export const maxPieces = (s: Pick<RoomSettings, 'n' | 'min'>) => Math.max(1, Math.floor((6 * s.n * s.n) / s.min));
 
 /** Room settings form. Read-only when `editable` is false. */
-export function settingsForm(s: RoomSettings, editable: boolean, onChange: (patch: Partial<RoomSettings>) => void): HTMLElement {
+export function settingsForm(s: RoomSettings, editable: boolean, onChange: (patch: Partial<RoomSettings>) => void, showRounds = true): HTMLElement {
   const dis = !editable;
   const cells = 6 * s.n * s.n;
   const cap = maxPieces(s);
@@ -38,6 +38,6 @@ export function settingsForm(s: RoomSettings, editable: boolean, onChange: (patc
     row('Connected gap', 'missing pieces touch: one big hole', toggle(s.connected, (v) => onChange({ connected: v }), dis)),
     row('Rotate pieces', '', toggle(s.rotate, (v) => onChange({ rotate: v }), dis)),
     row('Flip pieces', '', toggle(s.flip, (v) => onChange({ flip: v }), dis)),
-    row('Rounds', '', stepper(s.rounds, 1, 20, (v) => onChange({ rounds: v }), { disabled: dis })),
+    showRounds ? row('Rounds', '', stepper(s.rounds, 1, 20, (v) => onChange({ rounds: v }), { disabled: dis })) : null,
   );
 }

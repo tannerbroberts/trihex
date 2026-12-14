@@ -1,10 +1,10 @@
 import QRCode from 'qrcode';
 import { h, toast, logo } from '../dom.ts';
 import { Net, getName, setName, getToken, onWake } from '../net.ts';
-import { DEFAULT_SETTINGS, type RoomSettings } from '../../core/game.ts';
 import type { RoomView, ServerMsg, PuzzleView } from '../../core/protocol.ts';
 import type { FillPlacement } from '../../core/game.ts';
 import { settingsForm, stepper } from './settings.ts';
+import { renderSetup } from './setup.ts';
 import { GameScreen, fmtTime } from './game.ts';
 
 type Screen = 'connecting' | 'create' | 'joining' | 'gone' | 'lobby' | 'game' | 'results';
@@ -20,8 +20,7 @@ export function renderPlay(app: HTMLElement, code?: string) {
   let screenKey = '';
   let game: GameScreen | null = null;
   let pending: { puzzle: PuzzleView; fill: FillPlacement[] } | null = null;
-  let draft: RoomSettings = { ...DEFAULT_SETTINGS };
-  let draftSeats = 4;
+  let offSetup: (() => void) | null = null;
   let lanBase: string | null = null;
   let online = false;
   const clock = () => Date.now() + offset;
@@ -114,6 +113,7 @@ export function renderPlay(app: HTMLElement, code?: string) {
 
     if (key !== screenKey) {
       screenKey = key;
+      offSetup?.(); offSetup = null;
       root.replaceChildren(build());
     }
     update();
@@ -147,11 +147,11 @@ export function renderPlay(app: HTMLElement, code?: string) {
             h('div', { class: 'row', style: 'justify-content:center' },
               h('button', { class: 'btn primary big', onClick: () => (location.hash = '#/') }, 'Home'),
               code ? h('button', { class: 'btn big', onClick: () => { joinSent = true; hadRoom = false; screen = 'joining'; render(); net.send({ t: 'join', code: code! }); } }, 'Try again') : null)));
-      case 'create':
-        return h('div', { class: 'play' }, topbar('New room'), nameBar(),
-          h('div', { class: 'card' }, h('h3', null, 'Table'), slot('seats')),
-          h('div', { class: 'card' }, h('h3', null, 'Puzzle'), slot('settings')),
-          h('div', { class: 'sticky-cta' }, h('button', { class: 'btn primary big', onClick: () => net.send({ t: 'create', settings: draft, seats: draftSeats }) }, 'Create room')));
+      case 'create': {
+        const el = h('div', { class: 'play' });
+        offSetup = renderSetup(el, (settings) => net.send({ t: 'create', settings }));
+        return el;
+      }
       case 'lobby':
         return h('div', { class: 'play' }, topbar(h('span', { class: 'code-pill' }, room!.code), h('button', { class: 'btn ghost', onClick: leave }, 'Leave')),
           nameBar(),
@@ -167,10 +167,7 @@ export function renderPlay(app: HTMLElement, code?: string) {
   }
 
   function update() {
-    if (screen === 'create') {
-      slots.seats.replaceChildren(h('div', { class: 'setting' }, h('div', { class: 'lbl' }, h('b', null, 'Seats'), h('small', null, 'players at the table')), stepper(draftSeats, 1, 12, (v) => { draftSeats = v; update(); })));
-      slots.settings.replaceChildren(settingsForm(draft, true, (p) => { draft = { ...draft, ...p }; update(); }));
-    } else if (screen === 'lobby') updateLobby();
+    if (screen === 'lobby') updateLobby();
     else if (screen === 'game') game!.update(room!, you);
     else if (screen === 'results') updateResults();
   }
@@ -237,5 +234,5 @@ export function renderPlay(app: HTMLElement, code?: string) {
   }, 100);
 
   render();
-  return () => { clearInterval(iv); offWake(); game?.destroy(); net.close(); clearTimeout(helloTimer); };
+  return () => { clearInterval(iv); offSetup?.(); offWake(); game?.destroy(); net.close(); clearTimeout(helloTimer); };
 }
