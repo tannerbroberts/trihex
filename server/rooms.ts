@@ -7,6 +7,8 @@ import { mulberry32 } from '../src/core/rng.ts';
 import { RateLimiter } from './limits.ts';
 
 const CUTOFF_MS = 60_000;
+/** most join requests a host has to field at once */
+const MAX_PENDING = 6;
 const RESULTS_MS = 9_000;
 /** how long an offline host keeps the crown before it passes to a connected player */
 export const HOST_GRACE_MS = 20_000;
@@ -162,7 +164,11 @@ export class Rooms {
   private destroy(r: Room) {
     for (const t of [r.timer, r.hostTimer, r.gcTimer]) if (t) clearTimeout(t);
     for (const p of r.players) if (this.where.get(p.id) === r.code) this.where.delete(p.id);
-    for (const q of r.pending) if (this.asking.get(q.token) === r.code) this.asking.delete(q.token);
+    for (const q of r.pending) {
+      if (this.asking.get(q.token) !== r.code) continue;
+      this.asking.delete(q.token);
+      this.send(this.socks.get(q.token), { t: 'error', msg: 'That table has ended', code: 'not_found' });
+    }
     this.rooms.delete(r.code);
   }
 
@@ -199,7 +205,9 @@ export class Rooms {
         if (!r) return err('Room not found', 'not_found');
         if (r.players.some((p) => p.id === token)) return this.connect(token, ws!);
         if (r.phase !== 'lobby') {
-          if (this.asking.get(token) !== r.code) { this.unask(token); this.asking.set(token, r.code); r.pending.push({ token, pid: randomUUID().slice(0, 8), name: this.names.get(token) ?? 'Player' }); }
+          if (this.asking.get(token) !== r.code) {
+            if (r.pending.length >= MAX_PENDING) return err('The host has a few requests waiting', 'host_busy');
+            this.unask(token); this.asking.set(token, r.code); r.pending.push({ token, pid: randomUUID().slice(0, 8), name: this.names.get(token) ?? 'Player' }); }
           this.sendAsking(r, token);
           this.broadcast(r);
           return;

@@ -22,14 +22,16 @@ export const pendingKey = (pending: RoomView['pending']) => pending.map((q) => `
 
 export interface GoneCopy { title: string; own: boolean; home: boolean; retry: boolean }
 
-/** Friendly copy for a table that can't be reached. */
-export function goneCopy(code?: ErrorCode, fallback = ''): GoneCopy {
+/** Friendly copy for a table that can't be reached. `left` is the player's own exit; no code is a generic hiccup. */
+export function goneCopy(code?: ErrorCode | 'left'): GoneCopy {
   switch (code) {
+    case 'left': return { title: 'You left the room.', own: true, home: true, retry: false };
     case 'not_found': return { title: 'That table has ended', own: true, home: true, retry: false };
     case 'full': return { title: 'That table is full', own: true, home: true, retry: false };
     case 'busy':
     case 'rate_limited': return { title: 'Trihex is busy. Try again in a minute', own: false, home: true, retry: true };
-    default: return { title: fallback || 'That table isn\'t available', own: true, home: true, retry: false };
+    case 'host_busy': return { title: 'The host has a few requests waiting. Try again in a moment.', own: false, home: true, retry: true };
+    default: return { title: 'Something went wrong. Try again.', own: false, home: true, retry: true };
   }
 }
 

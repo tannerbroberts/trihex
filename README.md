@@ -1,6 +1,6 @@
 # Trihex
 
-A hexagon puzzle tiled with triangle pieces, plus a visual solver. You host it on your own computer and play it from any device on your local network.
+A hexagon puzzle tiled with triangle pieces, plus a visual solver. Play it on your phones at the link below, or run your own copy (see "Run your own copy").
 
 - **Creative mode (desktop):** draw or randomly carve a set of pieces, then watch an exhaustive solver search for every way to tile the hexagon, one step at a time.
 - **Competitive mode (phones):** open a room, share it by QR code, and race your friends to fill the gaps in the board.

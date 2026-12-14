@@ -256,6 +256,33 @@ describe('latecomers', () => {
     expect(s.a.room!.players).toHaveLength(2);
   });
 
+  it('caps pending requests at 6; a re-ask does not count twice', () => {
+    const { s, rooms, code, ask } = midGame();
+    ask();
+    for (let i = 0; i < 5; i++) {
+      const tok = `extra-${i}`; const sock = new Sock();
+      rooms.connect(tok, sock as unknown as WebSocket);
+      rooms.handle(tok, { t: 'join', code });
+    }
+    ask(); // re-ask from a pending token
+    expect(s.a.room!.pending).toHaveLength(6);
+    const late = new Sock();
+    rooms.connect('late-one', late as unknown as WebSocket);
+    rooms.handle('late-one', { t: 'join', code });
+    expect(late.last('error')).toMatchObject({ code: 'host_busy' });
+    expect(s.a.room!.pending).toHaveLength(6);
+    expect(rooms.asking.has('late-one')).toBe(false);
+  });
+
+  it('destroying a room tells pending requesters the table ended', () => {
+    const { s, rooms, ask } = midGame();
+    ask();
+    rooms.handle(TOK.a, { t: 'leave' });
+    rooms.handle(TOK.b, { t: 'leave' });
+    expect(s.c.last('error')).toMatchObject({ code: 'not_found' });
+    expect(rooms.asking.size).toBe(0);
+  });
+
   it('cancelJoin withdraws', () => {
     const { s, ask, rooms } = midGame();
     ask();

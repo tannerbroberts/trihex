@@ -1,4 +1,5 @@
 import { h, toast, logo } from '../dom.ts';
+import { cleanName } from '../name.ts';
 import { Net, getName, setName, getToken, onWake } from '../net.ts';
 import type { RoomView, ServerMsg, PuzzleView, ErrorCode } from '../../core/protocol.ts';
 import type { FillPlacement } from '../../core/game.ts';
@@ -19,8 +20,7 @@ export function renderPlay(app: HTMLElement, code?: string) {
   let offset = 0; // server clock − local clock
   let hadRoom = false;
   let joinSent = false;
-  let goneMsg = '';
-  let goneCode: ErrorCode | undefined;
+  let goneCode: ErrorCode | 'left' | undefined;
   let req: Req | null = null;
   let showShare = false;
   let settingsOpen = false;
@@ -46,9 +46,11 @@ export function renderPlay(app: HTMLElement, code?: string) {
   const nameInput = h('input', {
     class: 'input grow', value: getName(), placeholder: 'Your name', maxLength: 20,
     onInput: () => {
-      setName(nameInput.value.trim());
+      const name = cleanName(nameInput.value);
+      if (!name) return;
+      setName(name);
       clearTimeout(helloTimer);
-      helloTimer = window.setTimeout(() => net.send({ t: 'hello', token: getToken(), name: getName() || 'Player' }), 350);
+      helloTimer = window.setTimeout(() => net.send({ t: 'hello', token: getToken(), name }), 350);
     },
   });
   const nameBar = () => h('div', { class: 'card namecard', hidden: true }, h('div', { class: 'row' }, h('span', { class: 'label' }, 'Name'), nameInput));
@@ -77,7 +79,7 @@ export function renderPlay(app: HTMLElement, code?: string) {
       else {
         // a create or join attempt failed: say so kindly
         showShare = false; req = null;
-        goneMsg = m.msg; goneCode = m.code; screen = 'gone'; render();
+        goneCode = m.code; screen = 'gone'; render();
       }
       return;
     }
@@ -96,7 +98,7 @@ export function renderPlay(app: HTMLElement, code?: string) {
     const prev = room;
     room = m.room;
     if (room) {
-      req = null;
+      req = null; goneCode = undefined;
       offset = room.now - Date.now();
       hadRoom = true;
       if (code !== room.code) { code = room.code; history.replaceState(null, '', `#/r/${room.code}`); }
@@ -104,7 +106,7 @@ export function renderPlay(app: HTMLElement, code?: string) {
       const was = prev?.players.find((p) => p.id === you), now = room.players.find((p) => p.id === you);
       if (room.phase === 'playing' && prev?.round === room.round && was?.finishedMs == null && now?.finishedMs != null) celebrate(root);
     } else if (hadRoom) {
-      goneMsg = 'You left the room.';
+      goneCode = 'left';
       screen = 'gone';
       return render();
     } else if (code && !joinSent && req?.state !== 'declined') {
@@ -173,7 +175,7 @@ export function renderPlay(app: HTMLElement, code?: string) {
   function leave() {
     if (room) net.send({ t: 'leave' });
     else if (req) net.send({ t: 'cancelJoin' });
-    hadRoom = false; room = null; showShare = false;
+    hadRoom = false; goneCode = undefined; room = null; showShare = false;
     location.hash = '#/';
   }
 
@@ -183,7 +185,7 @@ export function renderPlay(app: HTMLElement, code?: string) {
       case 'joining':
         return h('div', { class: 'play center' }, topbar('Trihex'), h('div', { class: 'spinner-wrap' }, h('div', { class: 'spinner' }), h('p', { class: 'muted' }, screen === 'joining' ? `Joining ${code}…` : online ? 'Loading…' : 'Connecting…')));
       case 'gone': {
-        const g = goneCopy(goneCode, goneMsg);
+        const g = goneCopy(goneCode);
         return h('div', { class: 'play center req' }, topbar('Trihex'),
           h('div', { class: 'card req-card' }, h('h2', null, g.title),
             g.retry ? h('button', { class: 'btn primary big', onClick: tryAgain }, 'Try again') : null,

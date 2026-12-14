@@ -22,12 +22,16 @@ export class RateLimiter {
   }
 }
 
-/** The caller's address; behind a trusted proxy that is the first x-forwarded-for entry. */
+/**
+ * The caller's address. Behind a trusted proxy (one hop, Railway) that is the LAST x-forwarded-for entry:
+ * the proxy appends the address it saw, while earlier entries are whatever the client claimed.
+ * Express's `req.ip` with `trust proxy` 1 applies the same rule.
+ */
 export function clientIp(req: http.IncomingMessage, trustProxy: boolean): string {
   if (trustProxy) {
     const xff = req.headers['x-forwarded-for'];
-    const first = (Array.isArray(xff) ? xff[0] : xff)?.split(',')[0]?.trim();
-    if (first) return first;
+    const last = (Array.isArray(xff) ? xff.join(',') : xff)?.split(',').map((s) => s.trim()).filter(Boolean).pop();
+    if (last) return last;
   }
   return req.socket.remoteAddress ?? 'unknown';
 }

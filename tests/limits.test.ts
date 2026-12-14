@@ -20,7 +20,17 @@ describe('RateLimiter', () => {
 describe('clientIp', () => {
   const req = { headers: { 'x-forwarded-for': '1.2.3.4, 10.0.0.1' }, socket: { remoteAddress: '9.9.9.9' } } as unknown as http.IncomingMessage;
   it('honours proxy only when trusted', () => {
-    expect(clientIp(req, true)).toBe('1.2.3.4');
+    expect(clientIp(req, true)).toBe('10.0.0.1');
     expect(clientIp(req, false)).toBe('9.9.9.9');
+  });
+  const mk = (xff: string | undefined) => ({ headers: xff === undefined ? {} : { 'x-forwarded-for': xff }, socket: { remoteAddress: '9.9.9.9' } }) as unknown as http.IncomingMessage;
+  it('uses the last entry, which the trusted proxy appended', () => {
+    expect(clientIp(mk('6.6.6.6, 1.2.3.4'), true)).toBe('1.2.3.4');
+    expect(clientIp(mk('6.6.6.6,  1.2.3.4 '), true)).toBe('1.2.3.4');
+    expect(clientIp(mk('1.2.3.4'), true)).toBe('1.2.3.4');
+  });
+  it('falls back to the socket address', () => {
+    expect(clientIp(mk(undefined), true)).toBe('9.9.9.9');
+    expect(clientIp(mk(' , '), true)).toBe('9.9.9.9');
   });
 });

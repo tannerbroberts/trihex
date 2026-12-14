@@ -7,9 +7,11 @@ describe('goneCopy', () => {
     expect(goneCopy('full').title).toBe('That table is full');
     for (const c of ['busy', 'rate_limited'] as const) expect(goneCopy(c)).toMatchObject({ title: 'Trihex is busy. Try again in a minute', retry: true });
   });
-  it('falls back to the given message, then a friendly default', () => {
-    expect(goneCopy(undefined, 'You left the room.').title).toBe('You left the room.');
-    expect(goneCopy().title).toBe("That table isn't available");
+  it('maps host_busy and left, and never shows raw server text', () => {
+    expect(goneCopy('host_busy')).toMatchObject({ title: 'The host has a few requests waiting. Try again in a moment.', retry: true });
+    expect(goneCopy('left').title).toBe('You left the room.');
+    expect(goneCopy().title).toBe('Something went wrong. Try again.');
+    expect(goneCopy(undefined).retry).toBe(true);
   });
 });
 

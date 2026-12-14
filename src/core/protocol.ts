@@ -35,7 +35,7 @@ export type ClientMsg =
   | { t: 'admit'; id: string; accept: boolean }
   | { t: 'cancelJoin' };
 
-export type ErrorCode = 'not_found' | 'full' | 'busy' | 'rate_limited';
+export type ErrorCode = 'not_found' | 'full' | 'busy' | 'rate_limited' | 'host_busy';
 
 export type ServerMsg =
   | { t: 'room'; room: RoomView | null; you: string }
