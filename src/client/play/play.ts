@@ -42,13 +42,14 @@ export function renderPlay(app: HTMLElement, code?: string) {
   const nameBar = () => h('div', { class: 'card namecard' }, h('div', { class: 'row' }, h('span', { class: 'label' }, 'Name'), nameInput));
   const statusDot = h('span', { class: 'net-dot', title: 'connection' });
 
-  fetch('/api/info').then((r) => r.json()).then((i: { lan: string[]; port: number }) => {
-    const local = ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
-    // prefer a home-network address over VPN/other interfaces
-    const ip = i.lan.find((a) => a.startsWith('192.168.')) ?? i.lan[0];
-    lanBase = local && ip ? `http://${ip}:${i.port}` : location.origin;
-    if (screen === 'lobby') { screenKey = ''; render(); }
-  }).catch(() => { lanBase = location.origin; });
+  if (['localhost', '127.0.0.1', '::1'].includes(location.hostname)) {
+    fetch('/api/info').then((r) => r.json()).then((i: { lan: string[]; port: number }) => {
+      // prefer a home-network address over VPN/other interfaces
+      const ip = i.lan.find((a) => a.startsWith('192.168.')) ?? i.lan[0];
+      lanBase = ip ? `http://${ip}:${i.port}` : location.origin;
+      if (screen === 'lobby') { screenKey = ''; render(); }
+    }).catch(() => { lanBase = location.origin; });
+  } else lanBase = location.origin;
 
   // ---------- networking ----------
   const net = new Net(onMsg, (on) => {
