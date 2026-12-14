@@ -328,9 +328,12 @@ svg.board { width: 100%; height: 100%; display: block; touch-action: none; user-
 .req .req-card .spinner { align-self: center; }
 .req-name { margin: 0; font-size: 22px; font-weight: 800; color: var(--accent); overflow-wrap: anywhere; }
 .admit-layer { position: fixed; top: 0; left: 0; right: 0; z-index: 60; pointer-events: none; display: flex; justify-content: center; padding: max(8px, env(safe-area-inset-top)) 10px 0; }
-.admit-stack { display: flex; flex-direction: column; gap: 6px; width: min(100%, 560px); max-height: 40vh; overflow-y: auto; }
+.admit-stack { display: flex; flex-direction: column; gap: 6px; width: min(100%, 560px);  }
 .admit { pointer-events: auto; display: flex; align-items: center; gap: 8px; background: rgba(20,24,48,.97); border: 1px solid rgba(124,156,255,.6); border-radius: 14px; padding: 6px 6px 6px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.5); animation: dropin .35s cubic-bezier(.2,1.2,.4,1); }
-.admit .who { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admit .who { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; display: flex; flex-direction: column; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admit .more { color: var(--muted); font-weight: 600; font-size: 12px; }
+/* reserve the banner's height so it never covers the timer or board */
+body.has-admit .play, body.has-admit .game { padding-top: calc(max(8px, env(safe-area-inset-top)) + 64px); }
 .admit .btn { min-height: 44px; min-width: 44px; padding: 0 12px; flex: none; }
 @keyframes dropin { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
 @media (max-width: 360px) { .admit { gap: 4px; padding-left: 8px; } .admit .btn { padding: 0 8px; font-size: 14px; } .admit .who { font-size: 13px; } }

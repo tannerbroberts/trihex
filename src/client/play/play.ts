@@ -147,6 +147,7 @@ export function renderPlay(app: HTMLElement, code?: string) {
     bannerKey = key;
     const el = host ? adminBanner(room!.pending, (id, accept) => net.send({ t: 'admit', id, accept })) : null;
     bannerLayer.replaceChildren(...(el ? [el] : []));
+    document.body.classList.toggle('has-admit', !!el);
   }
 
   // Containers re-filled on each update for the current screen.
@@ -280,5 +281,5 @@ export function renderPlay(app: HTMLElement, code?: string) {
   }, 100);
 
   render();
-  return () => { clearInterval(iv); offSetup?.(); offWake(); bannerLayer.remove(); game?.destroy(); net.close(); clearTimeout(helloTimer); };
+  return () => { clearInterval(iv); offSetup?.(); offWake(); bannerLayer.remove(); document.body.classList.remove('has-admit'); game?.destroy(); net.close(); clearTimeout(helloTimer); };
 }

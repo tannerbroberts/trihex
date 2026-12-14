@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { goneCopy, pendingKey } from '../src/client/play/requests.ts';
+import { goneCopy, pendingKey, bannerRow } from '../src/client/play/requests.ts';
 
 describe('goneCopy', () => {
   it('maps each error code to its friendly copy', () => {
@@ -18,5 +18,14 @@ describe('pendingKey', () => {
     const a = [{ id: 'x', name: 'Bo' }];
     expect(pendingKey(a)).toBe(pendingKey([{ id: 'x', name: 'Bo' }]));
     expect(pendingKey(a)).not.toBe(pendingKey([...a, { id: 'y', name: 'Cy' }]));
+  });
+});
+
+describe('bannerRow', () => {
+  const q = (id: string) => ({ id, name: id });
+  it('is null with nobody waiting', () => expect(bannerRow([])).toBeNull());
+  it('shows the oldest request and counts the rest', () => {
+    expect(bannerRow([q('a')])).toEqual({ first: q('a'), more: 0 });
+    expect(bannerRow([q('a'), q('b'), q('c')])).toEqual({ first: q('a'), more: 2 });
   });
 });

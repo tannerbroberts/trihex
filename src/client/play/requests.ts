@@ -1,14 +1,21 @@
 import { h } from '../dom.ts';
 import type { ErrorCode, RoomView } from '../../core/protocol.ts';
 
-/** Host banner for latecomers; stacked when several ask. Null when nobody is waiting. */
+/** One row at a time: the oldest request, plus how many more are waiting behind it. */
+export function bannerRow(pending: RoomView['pending']): { first: RoomView['pending'][number]; more: number } | null {
+  return pending.length ? { first: pending[0], more: pending.length - 1 } : null;
+}
+
+/** Host banner for latecomers: the oldest request, answered one at a time. Null when nobody is waiting. */
 export function adminBanner(pending: RoomView['pending'], onAnswer: (id: string, accept: boolean) => void): HTMLElement | null {
-  if (!pending.length) return null;
+  const row = bannerRow(pending);
+  if (!row) return null;
+  const { first: q, more } = row;
   return h('div', { class: 'admit-stack', role: 'region', 'aria-label': 'People asking to join' },
-    pending.map((q) => h('div', { class: 'admit', 'data-id': q.id },
-      h('span', { class: 'who' }, `${q.name} wants to join`),
+    h('div', { class: 'admit', 'data-id': q.id },
+      h('span', { class: 'who' }, `${q.name} wants to join`, more ? h('small', { class: 'more' }, `+${more} more`) : null),
       h('button', { class: 'btn primary', onClick: () => onAnswer(q.id, true) }, 'Admit'),
-      h('button', { class: 'btn', onClick: () => onAnswer(q.id, false) }, 'Not now'))));
+      h('button', { class: 'btn', onClick: () => onAnswer(q.id, false) }, 'Not now')));
 }
 
 export const pendingKey = (pending: RoomView['pending']) => pending.map((q) => `${q.id}:${q.name}`).join('|');
