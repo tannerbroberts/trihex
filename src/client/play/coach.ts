@@ -81,12 +81,14 @@ export class Coach {
     if (!s) return;
     const a = this.anchors;
     const r = (el: Element) => el.getBoundingClientRect();
+    // tray hints sit above the whole tray panel, clear of the Rotate/Flip row
+    const panel = r(a.tray.closest('.tray-wrap') ?? a.tray);
     let cx: number, bottom: number;
-    if (s.on === 'placed') { const t = r(a.tray); cx = t.left + t.width / 2; bottom = t.top; }
+    if (s.on === 'placed') { cx = panel.left + panel.width / 2; bottom = panel.top; }
     else if (s.on === 'turned') {
       const rs = [a.rotate, a.flip].filter((el): el is HTMLElement => !!el).map(r);
       cx = (Math.min(...rs.map((q) => q.left)) + Math.max(...rs.map((q) => q.right))) / 2;
-      bottom = Math.min(...rs.map((q) => q.top));
+      bottom = panel.top;
     } else { const b = r(a.board); cx = b.left + b.width / 2; bottom = b.bottom; }
     // fixed to the viewport so it floats over the board without shifting layout; kept 8px inside the screen edges
     const half = this.bubble.offsetWidth / 2, vw = document.documentElement.clientWidth;

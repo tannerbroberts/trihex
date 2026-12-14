@@ -363,10 +363,17 @@ svg.logo.logo-anim { animation: spin 60s linear 1s infinite; }
 .logo-anim polygon { transform-box: view-box; transform-origin: 0 0; animation: tri-in .6s var(--ease-pop) both; animation-delay: calc(var(--k) * 70ms); }
 @keyframes tri-in { from { opacity: 0; transform: rotate(-90deg) scale(.2); } to { opacity: 1; transform: none; } }
 
-/* phones: big buttons. Exempt: the admit banner (fits its reserved 64px), topbar and back arrows */
+/* phones: every button is at least 52px tall. Header and banner buttons stay compact sideways. */
 @media (max-width: 820px), (pointer: coarse) {
   .btn { min-height: var(--tap); }
-  .admit .btn, .topbar .btn, .back, .lobby .row.between .btn { min-height: 44px; }
+  .admit .btn, .topbar .btn, .lobby .row.between .btn { min-height: var(--tap); padding: 0 14px; }
+  .back, .back-spacer { width: var(--tap); min-height: var(--tap); }
+  .setup-head, .quiet-link, .fold, .studio-link { min-height: var(--tap); }
+  .seg button { min-height: var(--tap); }
+  .stepper button { width: 44px; height: var(--tap); }
+  .seat .kick { width: var(--tap); height: var(--tap); margin: -14px -12px -14px auto; }
+  /* the admit row is 52px buttons + 12px padding + 2px border = 66px; reserve it plus a 6px gap */
+  body.has-admit .play, body.has-admit .game { padding-top: calc(max(8px, env(safe-area-inset-top)) + 72px); }
 }
 .btn.big { font-size: var(--fs-lg); }
 
