@@ -5,6 +5,8 @@ import { type Piece, type MoveOpts, matchingSym, normalize } from '../../core/pi
 import { carve } from '../../core/carve.ts';
 import { mulberry32 } from '../../core/rng.ts';
 import type { FromWorker, ToWorker, WEvent, WStats } from './worker-protocol.ts';
+import { SetStore } from './set-store.ts';
+import type { SavedSet } from '../../core/saved-set.ts';
 import SolverWorker from './solver.worker.ts?worker';
 
 interface Solution { key: string; assign: number[]; count: number; saved: boolean; at: number }
@@ -163,7 +165,7 @@ export function renderCreative(app: HTMLElement) {
         sets.length ? h('div', { class: 'sets' }, sets.map((s) => h('div', { class: 'set-item' + (s.id === setId ? ' sel' : ''), onClick: () => load(s.id) },
           h('div', { class: 'grow' }, h('div', null, s.name), h('div', { class: 'meta' }, `size ${s.n} · ${s.pieces.length} pieces · ${s.solutionCount} solution${s.solutionCount === 1 ? '' : 's'}${s.exhausted ? ' · complete' : ''}`)),
           h('button', { class: 'btn ghost icon danger', title: 'Delete', onClick: (e: Event) => { e.stopPropagation(); remove(s.id); } }, '✕'),
-        ))) : h('div', { class: 'muted small' }, 'Saved sets appear here and persist on the server.'),
+        ))) : h('div', { class: 'muted small' }, 'Saved sets appear here and persist in this browser.'),
       ),
       h('div', { class: 'card', style: locked ? 'opacity:.5;pointer-events:none' : '' },
         h('div', { class: 'label' }, 'Board'),
@@ -445,26 +447,39 @@ export function renderCreative(app: HTMLElement) {
   }
 
   // ---------------- persistence ----------------
-  async function refreshSets() {
-    const list = await (await fetch('/api/sets')).json();
-    sets = list;
+  const store = new SetStore(localStorage);
+  function refreshSets() {
+    sets = store.list().map(({ solutions, ...s }) => ({ ...s, solutionCount: solutions.length }));
     drawLeft();
   }
-  async function save() {
+  /** one-time, dev only: pull sets saved by the old server file into this browser */
+  async function importDevSets() {
+    if (!['localhost', '127.0.0.1', '::1'].includes(location.hostname)) return;
+    if (store.list().length || localStorage.getItem('trihex.setsImported')) return;
+    try {
+      const list: { id: string }[] = await (await fetch('/api/sets')).json();
+      const full: SavedSet[] = [];
+      for (const { id } of list) full.push(await (await fetch(`/api/sets/${id}`)).json());
+      store.importAll(full);
+      localStorage.setItem('trihex.setsImported', '1');
+      refreshSets();
+    } catch { /* no dev server sets; ignore */ }
+  }
+  function save() {
     // solutions index into the id-sorted piece list, which is exactly piecesFromOwner()
     const pieces = piecesFromOwner();
     const body = { id: setId ?? undefined, name: setName.trim() || 'Untitled set', n, pieces, moves, exhausted, solutions: solutions.map(({ key, assign }) => ({ key, assign })) };
-    const res = await fetch('/api/sets', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    if (!res.ok) return toast('Save failed', 'error');
-    const saved = await res.json();
+    let saved: SavedSet;
+    try { saved = store.upsert(body); } catch { return toast('Save failed', 'error'); }
     setId = saved.id; dirty = false;
     toast(`Saved “${saved.name}”`, 'good');
-    await refreshSets();
+    refreshSets();
     render();
   }
-  async function load(id: string) {
+  function load(id: string) {
     if (dirty && (owner.some((v) => v >= 0)) && !confirm('Discard unsaved changes?')) return;
-    const s = await (await fetch(`/api/sets/${id}`)).json();
+    const s = store.get(id);
+    if (!s) return;
     stopSolver();
     n = s.n; board = makeBoard(n);
     rebuildView();
@@ -478,11 +493,11 @@ export function renderCreative(app: HTMLElement) {
     say(`Loaded “${s.name}” — ${solutions.length} known pattern${solutions.length === 1 ? '' : 's'}${exhausted ? ' (search was completed)' : ''}.`);
     render();
   }
-  async function remove(id: string) {
+  function remove(id: string) {
     if (!confirm('Delete this saved set?')) return;
-    await fetch(`/api/sets/${id}`, { method: 'DELETE' });
+    store.remove(id);
     if (id === setId) setId = null;
-    await refreshSets();
+    refreshSets();
   }
   function newSet() {
     if (dirty && owner.some((v) => v >= 0) && !confirm('Discard unsaved changes?')) return;
@@ -504,7 +519,8 @@ export function renderCreative(app: HTMLElement) {
   const clock = setInterval(() => { if (runStart) drawRight(); }, 500);
 
   render();
-  refreshSets().catch(() => {});
+  refreshSets();
+  importDevSets();
 
   return () => {
     stopSolver();

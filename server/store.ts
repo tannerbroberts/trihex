@@ -2,13 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
-export interface SavedSet {
-  id: string; name: string; n: number; createdAt: number; updatedAt: number;
-  pieces: { id: number; cells: { x: number; y: number }[] }[];
-  moves: { rotate: boolean; flip: boolean };
-  solutions: { key: string; assign: number[] }[];
-  exhausted: boolean;
-}
+import type { SavedSet } from '../src/core/saved-set.ts';
 
 export class Store {
   private file: string;
