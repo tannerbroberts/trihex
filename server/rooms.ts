@@ -120,13 +120,13 @@ export class Rooms {
     this.send(this.socks.get(token), { t: 'joinRequest', state, code: r.code, host });
   }
 
-  /** drop a token's request, wherever it is */
+  /** drop a token's request, wherever it is, and tell that room's players */
   private unask(token: string) {
     const r = this.rooms.get(this.asking.get(token) ?? '');
     this.asking.delete(token);
-    if (!r) return false;
+    if (!r) return;
     r.pending = r.pending.filter((q) => q.token !== token);
-    return true;
+    this.broadcast(r);
   }
 
   disconnect(token: string, ws: WebSocket) {
@@ -185,6 +185,7 @@ export class Rooms {
       case 'create': {
         if (!this.creates.hit(ip)) return err('Too many tables started. Try again in a minute.', 'rate_limited');
         if (this.rooms.size >= this.limits.maxRooms && !(room && room.players.length === 1)) return err('All tables are busy right now. Try again soon.', 'busy');
+        this.unask(token);
         if (room) this.leave(token);
         const code = this.newCode();
         const r = new Room(code, token, sanitizeSettings({ ...DEFAULT_SETTINGS, ...m.settings }), clampSeats(m.seats ?? 12));
@@ -198,7 +199,7 @@ export class Rooms {
         if (!r) return err('Room not found', 'not_found');
         if (r.players.some((p) => p.id === token)) return this.connect(token, ws!);
         if (r.phase !== 'lobby') {
-          if (this.asking.get(token) !== r.code) { const old = this.rooms.get(this.asking.get(token) ?? ''); this.unask(token); if (old) this.broadcast(old); this.asking.set(token, r.code); r.pending.push({ token, pid: randomUUID().slice(0, 8), name: this.names.get(token) ?? 'Player' }); }
+          if (this.asking.get(token) !== r.code) { this.unask(token); this.asking.set(token, r.code); r.pending.push({ token, pid: randomUUID().slice(0, 8), name: this.names.get(token) ?? 'Player' }); }
           this.sendAsking(r, token);
           this.broadcast(r);
           return;
@@ -209,12 +210,11 @@ export class Rooms {
         this.join(r, token);
         return;
       }
-      case 'leave': return this.unask(token), this.leave(token);
-      case 'cancelJoin': {
-        const asked = this.rooms.get(this.asking.get(token) ?? '');
-        if (this.unask(token) && asked) this.broadcast(asked);
-        return;
+      case 'leave': {
+        this.unask(token);
+        return this.leave(token);
       }
+      case 'cancelJoin': return this.unask(token);
       case 'kick': {
         // host kicks anyone in their room; anyone may remove an offline player
         const target = room?.players.find((p) => p.pid === m.id);
@@ -231,7 +231,7 @@ export class Rooms {
         if (!isHost) return;
         const q = room.pending.find((x) => x.pid === m.id);
         if (!q) return;
-        if (!m.accept) { this.sendAsking(room, q.token, 'declined'); this.unask(q.token); return this.broadcast(room); }
+        if (!m.accept) { this.sendAsking(room, q.token, 'declined'); this.unask(q.token); return; }
         if (room.players.length >= room.seats) return err('Table is full', 'full');
         this.unask(q.token);
         if (this.where.get(q.token) !== room.code) this.leave(q.token);

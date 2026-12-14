@@ -366,6 +366,52 @@ describe('latecomers', () => {
     expect(rooms.asking.size).toBe(0);
   });
 
+  it('creating a table withdraws a pending request', () => {
+    const { s, ask, rooms } = midGame();
+    ask();
+    rooms.handle(TOK.c, { t: 'create', settings: {}, seats: 4 });
+    expect(s.a.room!.pending).toHaveLength(0);
+    expect(rooms.asking.size).toBe(0);
+  });
+
+  it('old room hears about a request withdrawn by joining a lobby or leaving', () => {
+    const { s, ask, rooms, conn } = midGame();
+    conn('d');
+    rooms.handle(TOK.d, { t: 'create', settings: {}, seats: 4 });
+    ask();
+    expect(s.a.room!.pending).toHaveLength(1);
+    rooms.handle(TOK.c, { t: 'join', code: s.d.room!.code });
+    expect(s.a.room!.pending).toHaveLength(0);
+    rooms.handle(TOK.c, { t: 'leave' });
+    ask();
+    expect(s.a.room!.pending).toHaveLength(1);
+    rooms.handle(TOK.c, { t: 'leave' });
+    expect(s.a.room!.pending).toHaveLength(0);
+  });
+
+  it('a waiting player does not block the next all-ready start', () => {
+    vi.useFakeTimers();
+    const { s, ask, admit, solve, rooms } = midGame();
+    ask(); admit('a', true);
+    const rounds = s.a.room!.settings.rounds;
+    for (let i = 0; i < rounds; i++) { solve('a'); solve('b'); if (i > 0) solve('c'); if (i < rounds - 1) vi.advanceTimersByTime(9_001); }
+    expect(s.a.room!.phase).toBe('final');
+    rooms.handle(TOK.a, { t: 'toLobby' });
+    for (const k of ['a', 'b', 'c'] as const) rooms.handle(TOK[k], { t: 'ready', ready: true });
+    expect(s.a.room!.phase).toBe('playing');
+  });
+
+  it('round ends cleanly when every non-waiting player leaves', () => {
+    const { s, ask, admit, rooms } = midGame();
+    ask(); admit('a', true);
+    rooms.handle(TOK.a, { t: 'leave' });
+    rooms.handle(TOK.b, { t: 'leave' });
+    const r = s.c.room!;
+    expect(r.phase).not.toBe('playing');
+    expect(r.players.map((p) => p.score)).toEqual([0]);
+    expect(Number.isNaN(r.players[0].lastPoints)).toBe(false);
+  });
+
   it('create without seats gives 12', () => {
     const { rooms, conn, s } = setup();
     conn('a');
