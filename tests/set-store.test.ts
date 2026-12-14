@@ -6,7 +6,7 @@ const fake = () => { const m = new Map<string, string>(); return { getItem: (k: 
 const body = (name: string) => ({ name, n: 3, pieces: [{ id: 0, cells: [{ x: 0, y: 0 }] }], moves: { rotate: true, flip: true }, solutions: [], exhausted: false });
 const full = (id: string, updatedAt = 1): SavedSet => ({ ...body(id), id, createdAt: 1, updatedAt });
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('SetStore', () => {
   it('upsert assigns id and timestamps; second upsert updates in place', () => {
@@ -41,5 +41,12 @@ describe('SetStore', () => {
   it('corrupt storage reads as empty', () => {
     const st = fake(); st.setItem('trihex.sets', '{oops');
     expect(new SetStore(st).list()).toEqual([]);
+  });
+  it('upsert still assigns an id when crypto.randomUUID is unavailable (insecure context)', () => {
+    vi.stubGlobal('crypto', {});
+    const s = new SetStore(fake());
+    const a = s.upsert(body('a')), b = s.upsert(body('b'));
+    expect(a.id).toMatch(/\w+/); expect(a.id).not.toBe(b.id);
+    expect(s.list()).toHaveLength(2);
   });
 });

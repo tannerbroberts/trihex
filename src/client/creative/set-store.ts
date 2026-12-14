@@ -21,7 +21,7 @@ export class SetStore {
     const sets = this.read();
     const now = Date.now();
     const existing = input.id ? sets.find((s) => s.id === input.id) : undefined;
-    const set: SavedSet = { ...input, id: existing?.id ?? crypto.randomUUID(), createdAt: existing?.createdAt ?? now, updatedAt: now };
+    const set: SavedSet = { ...input, id: existing?.id ?? crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36), createdAt: existing?.createdAt ?? now, updatedAt: now };
     this.write(existing ? sets.map((s) => (s.id === set.id ? set : s)) : [...sets, set]);
     return set;
   }
